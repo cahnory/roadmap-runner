@@ -44,7 +44,7 @@ This creates `.roadmap-runner/` at the root of the repository, where the runner 
 
 **3. Review `.roadmap-runner/config.json`.** At minimum, check:
 
-- `validation`: the command that must pass before a commit, for example `[["npm", "run", "test"]]`.
+- `validation`: the command that must pass before a commit, for example `[["npm", "run", "test"]]`. It runs before the commit, with `HEAD` still at the commit the task started from: when the full check gets slow, a script can check only what the task changed (`git diff HEAD` plus untracked files) and what depends on it.
 - `profiles`: the models the runner may use, from cheapest to most capable.
 - `maxTasksPerRun`: how many tasks one run may do before stopping.
 

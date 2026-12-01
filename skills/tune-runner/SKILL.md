@@ -9,7 +9,7 @@ The runner's configuration lives in `.roadmap-runner/config.json` (repository-wi
 
 ## First setup
 
-1. **Validation** (`validation`: a list of commands, each a list of arguments). It must be the repository's complete check, the same as CI runs: format, lint, types and tests, not only tests. Read `package.json` scripts, the CI workflows and the contributor guidance to find it. A task is committed only if every command passes.
+1. **Validation** (`validation`: a list of commands, each a list of arguments). It must be the repository's complete check, the same as CI runs: format, lint, types and tests, not only tests. Read `package.json` scripts, the CI workflows and the contributor guidance to find it. A task is committed only if every command passes. When validation takes a large share of run time (`roadmap stats`: validation minutes against implementation minutes), it may be scoped: validation runs before the commit, so the task's changes are `git diff HEAD` plus untracked files, and a script can check only the packages the task changed and their dependents, falling back to the full check when root configuration, lockfile-only or unknown files change. Keep format and lint global when they are fast.
 2. **Commit convention**. Read `git log --format=%s -50` and set:
    - `commitConvention`: the convention in words, as the agent should follow it;
    - `commitPattern`: a regular expression the subject must match (the runner falls back to `<commitScope or project name>: <task title>` when it doesn't);
