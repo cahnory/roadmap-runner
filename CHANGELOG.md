@@ -1,6 +1,10 @@
 # Changelog
 
-## 3.3.0
+## 3.4.0
+
+- A roadmap that Git ignores stays in your checkout when its project works in a worktree: the runner copies it in for each agent session and copies the agent's updates back. If you edited it meanwhile, yours is kept and the agent's version is saved beside it (`ROADMAP.from-<project>.md`).
+
+## 3.3.0 (not published to npm; included in 3.4.0)
 
 - Projects can work in their own Git worktree and branch: `roadmap project worktree` (or `project new --worktree`) creates `<repo>.worktrees/<project>` on `roadmap/<project>` and installs its dependencies; the main checkout stays yours. `roadmap project sync` merges your base branch into the project's branch.
 - Switching projects no longer requires a clean checkout when the active project works in its own worktree.

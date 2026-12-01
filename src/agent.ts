@@ -8,6 +8,7 @@ import { writeJsonAtomic } from "./json.ts";
 import { WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { commandFor, profileConfig } from "./profiles.ts";
 import { checkpointsDir, project, scratchDir } from "./project.ts";
+import { copyRoadmapsIn, copyRoadmapsOut } from "./roadmap-files.ts";
 import { buildPrompt, schemaFor } from "./prompts.ts";
 import { claudeAllowedTools, providerOf } from "./providers/argv.ts";
 import { AgentError, invoke, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
@@ -94,6 +95,9 @@ export async function runAgent(
     ? { step() {}, pause() {}, done() {}, fail() {} }
     : sessionView(header);
   const startedAt = Date.now();
+  // Ignored roadmaps follow a project into its worktree, and the implementer's edits come back.
+  const roadmapSession = kind === "plan" || kind === "implement";
+  if (roadmapSession) copyRoadmapsIn();
   try {
     const result = await invoke({
       kind,
@@ -144,6 +148,13 @@ export async function runAgent(
     throw error;
   } finally {
     approvals?.close();
+    if (kind === "implement") {
+      try {
+        copyRoadmapsOut();
+      } catch (error) {
+        warn(`Could not copy the roadmap edits back to your checkout: ${(error as Error).message}`);
+      }
+    }
   }
 }
 

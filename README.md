@@ -133,6 +133,7 @@ The project then works in `<your-repo>.worktrees/<project>` on the branch `roadm
 - **Deliver** the work when you choose: push `roadmap/<project>` and open a pull request, or merge it yourself. The runner never pushes.
 - **Bring your own changes in** (commits, roadmap edits) with `roadmap project sync`: it merges your base branch into the project's branch between tasks. If the merge conflicts, it is undone and the files are listed, so you can merge by hand.
 - Each project can have its own worktree, so several roadmaps progress on separate branches.
+- **Your roadmap can stay out of Git.** If Git ignores it (for example through `.git/info/exclude`), it stays in your checkout: the runner copies it into the worktree for each agent session and copies the agent's updates back. If you edited it in the meantime, your version is kept and the agent's is saved beside it. A tracked roadmap is simply part of the project's branch.
 
 ## Costs
 

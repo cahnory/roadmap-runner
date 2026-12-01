@@ -22,6 +22,7 @@ import { setOptions } from "./options.ts";
 import { LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
 import { loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
+import { copyRoadmapsIn } from "./roadmap-files.ts";
 import { activeProjectName, createProject } from "./projects.ts";
 import { printReport, recordRunEnd } from "./report.ts";
 import type { Queue } from "./types.ts";
@@ -52,6 +53,7 @@ function openProject(checkRoadmaps = true): void {
   const { config } = loadProject();
   verifyConfig();
   if (!checkRoadmaps) return;
+  copyRoadmapsIn();
   for (const roadmap of config.roadmaps ?? ["ROADMAP.md"]) {
     if (!fs.existsSync(path.join(WORK_ROOT(), roadmap))) throw Error("Missing roadmap: " + roadmap);
   }

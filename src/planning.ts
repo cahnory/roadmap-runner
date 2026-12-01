@@ -3,6 +3,7 @@ import { runAgent, runOnFirstAvailableSession } from "./agent.ts";
 import { plannerProfiles } from "./config.ts";
 import { executeTask } from "./execute.ts";
 import { dirtyFiles, stagedFiles, stashPush, stashRestore } from "./git.ts";
+import { copyRoadmapsIn } from "./roadmap-files.ts";
 import { plannableProfiles, profileConfig, providerOfProfile, tierOf } from "./profiles.ts";
 import { project } from "./project.ts";
 import { isUnavailableError } from "./providers/invoke.ts";
@@ -221,6 +222,8 @@ async function rescopeTask(task: Task, queue: Queue, findings: string): Promise<
 }
 
 export async function runTask(task: Task, queue: Queue, resume: boolean): Promise<void> {
+  // The roadmap excerpts are built from your latest version of an ignored roadmap.
+  copyRoadmapsIn();
   const outcome = await executeTask(task, queue, resume);
   if (outcome?.rescope) await rescopeTask(task, queue, outcome.rescope);
 }

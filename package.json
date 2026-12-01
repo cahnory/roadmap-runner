@@ -1,6 +1,6 @@
 {
   "name": "roadmap-runner",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Plans tasks from a roadmap, has a coding agent (Claude Code or Codex) implement each one with the cheapest suitable model, validates and commits it.",
   "license": "MIT",
   "author": "François Germain (Cahnory)",
