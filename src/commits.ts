@@ -7,7 +7,7 @@ const COMMIT_MAX = 72;
 
 const DEFAULT_CONVENTION =
   '"<scope>: <Summary>" on one line, at most 72 characters. <scope> is the main area changed, in lowercase: ' +
-  "a package or directory name (e.g. sqlite, codec, core, cli, codegen, vscode, demo, bench, docs); " +
+  "a package or top-level directory name (e.g. api, cli, docs); " +
   "use roadmap only when nothing but roadmap files changed. <Summary> starts with a capitalized imperative " +
   "verb (Add, Fix, Measure, Document...), describes the change rather than the task, has no task ID and no trailing period.";
 

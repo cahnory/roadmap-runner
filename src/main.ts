@@ -354,7 +354,7 @@ const project = Command.make("project").pipe(
       Command.withDescription(
         "Create a project from templates/prompts. It becomes active only when no project is active, or with --activate.",
       ),
-      Command.withExamples([{ command: "roadmap project new vscode ROADMAP.vscode.md" }]),
+      Command.withExamples([{ command: "roadmap project new api ROADMAP.api.md" }]),
     ),
     Command.make(
       "import",

@@ -22,7 +22,7 @@
       "model": "gpt-6.2-astra",
       "effort": "medium",
       "tier": 4,
-      "description": "Ambiguous grammar or semantics, architecture and cross-package design"
+      "description": "Ambiguous requirements, architecture and cross-package design"
     },
     "claude-haiku": {
       "provider": "claude",
