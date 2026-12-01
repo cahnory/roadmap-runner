@@ -15,6 +15,10 @@ roadmap-runner turns a Markdown roadmap into commits. A planner agent reads the 
 - **The planner does not invent scope.** It plans only what the roadmap asks for, returns no task when it is blocked or done, and plans a design task first when an implementation needs a decision the roadmap or a design record has not made.
 - **Agents update the roadmap.** Each task ticks its checkbox and adds one or two sentences of status, with a link to any detailed record.
 
+## Where the roadmap lives
+
+Version the roadmap in Git, ideally with the project's other roadmaps in one folder (for example `docs/roadmaps/`, next to design records in `docs/adr/`). A versioned roadmap travels with the project's branch, and every status update and restructuring has a history you can review and revert. The runner also supports a roadmap that Git ignores (it copies it into the project's worktree and back), but such a file has no history: a bad edit by an agent, or by you, cannot be undone.
+
 ## What a runner-ready roadmap contains
 
 1. **Goal and scope**: what the roadmap delivers and why, in a few paragraphs.

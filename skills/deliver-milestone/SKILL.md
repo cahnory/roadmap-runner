@@ -1,6 +1,6 @@
 ---
 name: deliver-milestone
-description: Prepare the work roadmap-runner committed for delivery - review the commits of a run or milestone, check that docs and roadmap status match the code, write release notes or changesets, and draft the pull request. Use when a milestone is closed, when the user wants to push or open a PR for the runner's commits, or asks what the runner did and whether it is ready to ship.
+description: Prepare the work roadmap-runner committed for delivery - review the commits of a run or milestone, check that docs and roadmap status match the code, write release notes or changesets, and draft the pull request. Use when a milestone is closed, when the user wants to push or open a PR for the runner's commits, asks what the runner did and whether it is ready to ship, or says a project's pull request was merged and its worktree and branch need cleaning up.
 ---
 
 # Deliver a milestone done by roadmap-runner
@@ -35,3 +35,14 @@ Follow the repository's release process (read its CONTRIBUTING.md, release docs 
 ## 4. Pull request
 
 Draft a description: the milestones delivered and their outcome, user-visible changes, anything reviewers should look at closely, and how it was verified. Then, when the user asks, push the branch and open the pull request with the repository's usual tools.
+
+## 5. After the merge
+
+Ask the user to tell you when the pull request is merged, then:
+
+- **The project continues** (only some milestones were delivered): bring the base branch back into the project's branch with `roadmap project sync`, between tasks. Merge commits keep this trivial; after a squash merge, the project's branch no longer shares history with the base branch, and sync conflicts on every file it changed.
+- **The project is finished**: remove its worktree (`git worktree remove <repo>.worktrees/<project>`, after checking `git status` there shows nothing that is not already on the base branch) and its branch (`git branch -d roadmap/<project>`; after a squash merge `-d` refuses, so compare the trees first, then use `-D`). Delete the remote branch only if the user agrees. Keep the roadmap in the repository as the record of the project, and keep `.roadmap-runner/projects/<project>/` for its history and stats; switch the active project with `roadmap project switch`.
+
+## Changes that are not part of the project
+
+A change the project's work revealed but that is not specific to it (a repository-wide move, a cleanup, a fix in shared tooling) does not belong on `roadmap/<project>`: put it on its own branch created from the up-to-date base branch, in a separate worktree, so it can be reviewed and merged on its own. This matters most when the base branch is protected and only accepts pull requests. Once it is merged, bring it into the project's branch with `roadmap project sync`.
