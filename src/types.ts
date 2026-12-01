@@ -82,6 +82,8 @@ export interface Config {
   commitScope?: string;
   /** The project's own Git worktree, set by `roadmap project worktree`: agents work and commit there. */
   worktree?: ProjectWorktree;
+  /** Set by `roadmap project close`: the project is finished and no longer runs until reopened. */
+  closed?: ProjectClosure;
   /** New projects get their own worktree unless created with --no-worktree. */
   worktreeByDefault?: boolean;
   /** Commands run in a new worktree before its first task; default: the package manager's locked install. */
@@ -218,6 +220,14 @@ export interface UsageRecord {
 }
 
 export type Quotas = Record<string, { until: number; reason: string }>;
+
+export interface ProjectClosure {
+  /** ISO date of the closure. */
+  date: string;
+  /** The project's branch and its last commit, kept so the branch can be recreated (git branch <branch> <commit>). */
+  branch?: string;
+  commit?: string;
+}
 
 export interface ProjectWorktree {
   /** Absolute path of the worktree. */

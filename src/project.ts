@@ -42,6 +42,9 @@ export function loadProject(): LoadedProject {
   const dir = path.join(PROJECTS_DIR, name);
   const stateDir = path.join(dir, "state");
   const config: Config = { ...globalConfig(), ...readJson<Partial<Config>>(path.join(dir, "config.json")) };
+  if (config.closed) {
+    throw Error(`Project ${name} was closed on ${config.closed.date}; reopen it with: roadmap project reopen ${name}, or switch to another project with: roadmap project switch`);
+  }
   if (config.worktree) {
     if (!fs.existsSync(config.worktree.path)) {
       throw Error(`The worktree of project ${name} is missing (${config.worktree.path}); recreate it with: roadmap project worktree ${name}`);

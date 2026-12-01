@@ -135,7 +135,7 @@ The project then works in `<your-repo>.worktrees/<project>` on the branch `roadm
 - **Deliver** the work when you choose: push `roadmap/<project>` and open a pull request, or merge it yourself. The runner never pushes.
 - **Bring your own changes in** (commits, roadmap edits) with `roadmap project sync`: it merges your base branch into the project's branch between tasks. If the merge conflicts, it is undone and the files are listed, so you can merge by hand.
 - Each project can have its own worktree, so several roadmaps progress on separate branches.
-- **When the project is finished** and its branch merged, remove its worktree (`git worktree remove`) and its branch. The project's data in `.roadmap-runner/projects/<name>/` stays, for its history and stats.
+- **Close the project** when it is finished and its branch merged: `roadmap project close` checks that the branch is merged into its base (fetching the base's upstream first, so a pull request merged on the server counts, squash merges included), then removes the worktree and the branch, and stops the project from running. Its data in `.roadmap-runner/projects/<name>/` stays, for its history and stats; `roadmap project reopen` undoes the closure.
 - **Version your roadmap** if you can: it then travels with the project's branch, and its updates have a history. It can also stay out of Git: if Git ignores it (for example through `.git/info/exclude`), it stays in your checkout: the runner copies it into the worktree for each agent session and copies the agent's updates back. If you edited it in the meantime, your version is kept and the agent's is saved beside it. A tracked roadmap is simply part of the project's branch.
 
 ## Costs
@@ -176,7 +176,7 @@ With another package manager, copy the folders from the package's `skills/` dire
 | `roadmap dry` | Preview the queue, model ladders and commit messages |
 | `roadmap doctor` | Check the setup |
 | `roadmap stats` | Tokens, cost and duration |
-| `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync` |
+| `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync`, `close`, `reopen` |
 
 `roadmap <command> --help` details each one. `roadmap --completions zsh` prints shell completions.
 

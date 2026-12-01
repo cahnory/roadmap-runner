@@ -11,7 +11,7 @@ import { Argument, Command, Flag } from "effect/cli";
 import { assertGitRepository, init } from "./commands/init.ts";
 import { doctor, dryRun } from "./commands/inspect.ts";
 import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
-import { createProjectWorktree, syncProjectWorktree } from "./worktrees.ts";
+import { closeProject, createProjectWorktree, reopenProject, syncProjectWorktree } from "./worktrees.ts";
 import { runRoadmap, runStartedAt, type RunMode } from "./commands/run.ts";
 import { verifyConfig } from "./config.ts";
 import { controls } from "./controls.ts";
@@ -468,6 +468,27 @@ const project = Command.make("project").pipe(
         "Merge the base branch into the project's branch, so it sees your own commits and roadmap edits. Needs no task in progress.",
       ),
     ),
+    Command.make(
+      "close",
+      {
+        name: projectName("Project (default: the active one).").pipe(Argument.withDefault(undefined)),
+        force: Flag.Boolean("force").pipe(
+          Flag.withDescription("Close even with pending tasks, uncommitted changes in the worktree (lost) or an unmerged branch (its last commit is recorded)."),
+          Flag.withDefault(false),
+        ),
+      },
+      ({ name, force }) => action(() => withLock(async () => closeProject(projectOrActive(name), force))),
+    ).pipe(
+      Command.withDescription(
+        "Close a finished project once its branch is merged: remove its worktree and branch, and stop it from running. Its roadmap stays in the repository, and its queue, logs and stats stay in the data directory.",
+      ),
+      Command.withExamples([{ command: "roadmap project close dialects" }]),
+    ),
+    Command.make(
+      "reopen",
+      { name: projectName("Closed project.") },
+      ({ name }) => action(() => withLock(async () => reopenProject(name))),
+    ).pipe(Command.withDescription("Reopen a closed project. Give it a worktree again with roadmap project worktree.")),
     Command.make(
       "rename",
       { name: projectName("Current name."), to: Argument.String("new-name").pipe(Argument.withDescription("New name.")) },

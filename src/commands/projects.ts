@@ -1,4 +1,5 @@
-// roadmap project new, roadmap project import, roadmap project switch, roadmap project rename, roadmap project list, roadmap project current.
+// roadmap project new, roadmap project import, roadmap project switch, roadmap project rename, roadmap project list, roadmap project current
+// (close and reopen are in worktrees.ts).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -38,9 +39,11 @@ export async function runProjectCommand(op: ProjectCommand, operands: string[]):
     console.table(
       listProjects().map((name) => {
         const queue = readProjectQueue(name);
+        const closed = readJson<Partial<Config>>(path.join(PROJECTS_DIR, name, "config.json")).closed;
         return {
           name,
           active: name === active,
+          closed: closed?.date ?? "",
           done: queue.filter((t) => t.status === "done").length,
           total: queue.length,
         };
@@ -66,7 +69,10 @@ export async function runProjectCommand(op: ProjectCommand, operands: string[]):
 
   if (op === "switch" && !operands[0]) {
     const active = activeProjectName();
-    const choices = listProjects().map((p) => ({ value: p, label: p, ...(p === active ? { hint: "active" } : {}) }));
+    const isClosed = (p: string) => Boolean(readJson<Partial<Config>>(path.join(PROJECTS_DIR, p, "config.json")).closed);
+    const choices = listProjects()
+      .filter((p) => !isClosed(p))
+      .map((p) => ({ value: p, label: p, ...(p === active ? { hint: "active" } : {}) }));
     if (!choices.length) throw Error("No project yet; create one with roadmap project new");
     if (!interactive()) throw Error("Name the project: roadmap project switch <name>");
     operands = [await askSelect("Switch to project", choices)];
@@ -94,6 +100,8 @@ export async function runProjectCommand(op: ProjectCommand, operands: string[]):
 
   // new, import and switch all end by activating the project.
   if (!listProjects().includes(name)) throw Error("Unknown project");
+  const closed = readJson<Partial<Config>>(path.join(PROJECTS_DIR, name, "config.json")).closed;
+  if (closed) throw Error(`Project ${name} was closed on ${closed.date}; reopen it first with: roadmap project reopen ${name}`);
   setActiveProject(name);
   console.log("Active project:", name);
 }

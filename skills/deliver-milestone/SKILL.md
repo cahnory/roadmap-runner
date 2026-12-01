@@ -41,7 +41,7 @@ Draft a description: the milestones delivered and their outcome, user-visible ch
 Ask the user to tell you when the pull request is merged, then:
 
 - **The project continues** (only some milestones were delivered): bring the base branch back into the project's branch with `roadmap project sync`, between tasks. Merge commits keep this trivial; after a squash merge, the project's branch no longer shares history with the base branch, and sync conflicts on every file it changed.
-- **The project is finished**: remove its worktree (`git worktree remove <repo>.worktrees/<project>`, after checking `git status` there shows nothing that is not already on the base branch) and its branch (`git branch -d roadmap/<project>`; after a squash merge `-d` refuses, so compare the trees first, then use `-D`). Delete the remote branch only if the user agrees. Keep the roadmap in the repository as the record of the project, and keep `.roadmap-runner/projects/<project>/` for its history and stats; switch the active project with `roadmap project switch`.
+- **The project is finished**: run `roadmap project close <project>`. It refuses while tasks remain, the worktree has uncommitted changes or the branch is not merged into its base (it fetches the base's upstream first and recognizes squash merges), then removes the worktree and the local branch and deactivates the project. Do not use `--force` without the user's agreement: it discards uncommitted changes. Delete the remote branch only if the user agrees (the command prints how). The roadmap stays in the repository as the record of the project.
 
 ## Changes that are not part of the project
 
