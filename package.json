@@ -14,7 +14,7 @@
   },
   "type": "module",
   "bin": {
-    "roadmap": "./bin/roadmap.js"
+    "roadmap": "bin/roadmap.js"
   },
   "files": [
     "bin",
