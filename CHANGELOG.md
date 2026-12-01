@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.8.0
 
 - The runner keeps a roadmap's milestone `Status` column and its Mermaid diagram's `class … done|active` lines in step with the checklists, after each task and in the task's commit. It only updates what the roadmap already has; `statusLabels` and `statusSync` configure it.
 - Roadmap compaction: when a milestone closes or its section outgrows `compactionThresholdChars` (default 40% of `maxExcerptChars`), a short session condenses the section; the runner keeps the rewrite only if headings, checklist lines, bold-label lines, links and task IDs survive and validation passes, and commits it on its own. Automatic for roadmaps Git tracks, suggested only for ignored ones (`compaction`: `auto`, `manual` or `off`). `roadmap compact [milestone]` and `roadmap compact --list` run it on demand.
