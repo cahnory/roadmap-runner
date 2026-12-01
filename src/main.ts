@@ -8,6 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Result } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
+import { init } from "./commands/init.ts";
 import { doctor, dryRun } from "./commands/inspect.ts";
 import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
 import { runRoadmap, runStartedAt, type RunMode } from "./commands/run.ts";
@@ -17,7 +18,7 @@ import { readJson } from "./json.ts";
 import { printStatus, watch } from "./monitor.ts";
 import { notify } from "./notify.ts";
 import { setOptions } from "./options.ts";
-import { LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
+import { DATA_DIR, DATA_DIR_NAME, LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
 import { loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { activeProjectName, createProject } from "./projects.ts";
@@ -265,6 +266,30 @@ const report = Command.make(
     }),
 ).pipe(Command.withDescription("Report of the current or latest run. No lock."));
 
+const init_ = Command.make(
+  "init",
+  {
+    roadmaps: Argument.String("roadmap").pipe(
+      Argument.withDescription("Roadmap files of the first project, relative to the repository root (default: ROADMAP.md when it exists)."),
+      Argument.variadic(),
+    ),
+    project: Flag.String("project").pipe(Flag.withDescription("Name of the first project."), Flag.withDefault("main")),
+  },
+  ({ roadmaps, project: name }) =>
+    action(() => {
+      const { notes, project: created } = init(name, [...roadmaps]);
+      for (const note of notes) log.info(note);
+      log.success(`Created ${path.relative(process.cwd(), DATA_DIR) || DATA_DIR_NAME}/config.json`);
+      const next = created
+        ? [`Project ${created} is ready.`, "Review config.json (models, maxTasksPerRun), then:", "  roadmap doctor", "  roadmap dry", "  roadmap run"]
+        : ["Next: write a roadmap, then create a project for it:", "  roadmap project new main ROADMAP.md", "  roadmap doctor"];
+      log.message(next.join("\n"));
+    }),
+).pipe(
+  Command.withDescription("Set up the runner in this repository: data directory, config.json, Git exclude, and a first project."),
+  Command.withExamples([{ command: "roadmap init" }, { command: "roadmap init ROADMAP.backend.md --project backend" }]),
+);
+
 // project <command> ----------------------------------------------------------------------------
 
 const projectName = (description: string) => Argument.String("name").pipe(Argument.withDescription(description));
@@ -341,7 +366,7 @@ const roadmap = Command.make("roadmap").pipe(
   Command.withDescription(
     "Roadmap runner: plans tasks from a roadmap, has an agent (Claude Code or Codex) implement each one with the cheapest suitable model, validates and commits it.",
   ),
-  Command.withSubcommands([run, resume, retry, recover, replan, reload_, status, watch_, report, dry, stats, doctor_, project]),
+  Command.withSubcommands([init_, run, resume, retry, recover, replan, reload_, status, watch_, report, dry, stats, doctor_, project]),
 );
 
 // Entry ---------------------------------------------------------------------------------------

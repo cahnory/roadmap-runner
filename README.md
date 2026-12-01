@@ -32,26 +32,25 @@ This installs the `roadmap` command.
 
 ## Getting started
 
-**1. Create the runner's folder in your repository.** The runner keeps its configuration, queue and logs in `.roadmap-runner/` at the root of the repository. This folder is personal and should not be committed:
+**1. Write a roadmap.** Any Markdown file works, `ROADMAP.md` by default. Clear headings, milestones and acceptance criteria give the best plans: the agents receive the sections a task refers to, not the whole file. The [`prepare-roadmap` skill](#agent-skills) helps you write or clean one up.
+
+**2. Set up the runner in your repository.**
 
 ```sh
-mkdir .roadmap-runner
-printf '\n/.roadmap-runner/\n' >> .git/info/exclude
-cp "$(npm root --global)/roadmap-runner/config.example.json" .roadmap-runner/config.json
+roadmap init
 ```
 
-**2. Adjust `config.json`.** At minimum, check:
+This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It also detects your validation command (your `check` or `test` script) and the agent CLIs you have installed, and creates a first project for `ROADMAP.md`. For another roadmap file, run `roadmap init ROADMAP.backend.md --project backend`.
 
-- `validation`: the command that must pass before a commit, for example `[["npm", "test"]]` or `[["pnpm", "check"]]`.
-- `profiles`: the models you can use. Remove those of a provider you don't have.
+**3. Review `.roadmap-runner/config.json`.** At minimum, check:
+
+- `validation`: the command that must pass before a commit, for example `[["npm", "run", "test"]]`.
+- `profiles`: the models the runner may use, from cheapest to most capable.
 - `maxTasksPerRun`: how many tasks one run may do before stopping.
 
-**3. Write a roadmap.** Any Markdown file works, `ROADMAP.md` by default. Clear headings, milestones and acceptance criteria give the best plans: the agents receive the sections a task refers to, not the whole file.
-
-**4. Create a project and check the setup before starting.**
+**4. Check the setup before starting.**
 
 ```sh
-roadmap project new main ROADMAP.md
 roadmap doctor   # checks the CLIs, models and quotas
 roadmap dry      # what would run, with which models
 ```
@@ -126,10 +125,26 @@ The runner starts each task with the cheapest suitable model and escalates only 
 
 When a provider's quota is reached, the runner moves to the other provider or waits for the reset (up to `quotaPolicy.maxWaitHours`). It never buys extra usage; turn off overage billing on your provider accounts yourself.
 
+## Agent skills
+
+The package ships skills for your coding agent (Claude Code, Codex and others that read agent skills):
+
+- **`prepare-roadmap`**: writes, restructures or reviews a roadmap so the runner plans it well: self-contained milestones, verifiable acceptance criteria, explicit open questions.
+
+With pnpm 12.11 or later, approve them once after installing and pnpm links them into your agents' skill folders:
+
+```sh
+pnpm add --global roadmap-runner
+pnpm approve --global
+```
+
+With another package manager, copy the folders from the package's `skills/` directory into your agent's skill folder (for example `~/.claude/skills/`).
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
+| `roadmap init` | Set up the runner in this repository |
 | `roadmap run` | Run the queue, planning when it is empty |
 | `roadmap resume` / `retry` / `recover` | Continue, restart or close the unresolved task |
 | `roadmap replan` | Drop pending tasks and plan again |

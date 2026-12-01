@@ -20,6 +20,7 @@
     "bin",
     "dist",
     "schemas",
+    "skills",
     "templates",
     "config.example.json",
     "LICENSE"
