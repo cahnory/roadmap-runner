@@ -5,9 +5,9 @@ import path from "node:path";
 import { approvalsSupported, startApprovals, type ApprovalSession } from "./approvals.ts";
 import { grantedRules } from "./grants.ts";
 import { writeJsonAtomic } from "./json.ts";
-import { REPO_ROOT, relativeToRepo } from "./paths.ts";
+import { WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { commandFor, profileConfig } from "./profiles.ts";
-import { project, scratchDir } from "./project.ts";
+import { checkpointsDir, project, scratchDir } from "./project.ts";
 import { buildPrompt, schemaFor } from "./prompts.ts";
 import { claudeAllowedTools, providerOf } from "./providers/argv.ts";
 import { AgentError, invoke, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
@@ -100,8 +100,8 @@ export async function runAgent(
       profile,
       providerConfig,
       command: commandFor(profileName),
-      cwd: REPO_ROOT,
-      addDirs: [scratchDir()],
+      cwd: WORK_ROOT(),
+      addDirs: [scratchDir(), checkpointsDir()],
       prompt,
       schema,
       schemaPath,
@@ -128,7 +128,7 @@ export async function runAgent(
     if (error instanceof AgentError && error.operatorEscalation) {
       session.done(["escalate", "by the operator", duration(startedAt), usage].filter(Boolean).join(" · "));
     } else {
-      const reason = String((error as Error).message).split("\n")[0]!.replaceAll(REPO_ROOT + "/", "");
+      const reason = String((error as Error).message).split("\n")[0]!.replaceAll(WORK_ROOT() + "/", "");
       session.fail([reason, duration(startedAt), usage].filter(Boolean).join(" · "));
     }
     logUsage({

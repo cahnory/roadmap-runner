@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { REPO_ROOT } from "./paths.ts";
+import { WORK_ROOT } from "./paths.ts";
 import { project } from "./project.ts";
 import type { RoadmapRef } from "./types.ts";
 
@@ -50,7 +50,7 @@ export function roadmapExcerpts(refs: RoadmapRef[] = []): Excerpt[] {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const fullPath = path.join(REPO_ROOT, file);
+    const fullPath = path.join(WORK_ROOT(), file);
     if (!fs.existsSync(fullPath)) {
       excerpts.push({ file, section, missing: true });
       continue;

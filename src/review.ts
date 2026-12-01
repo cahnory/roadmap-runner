@@ -6,7 +6,7 @@
 //      prefix) and answer again. Only a second ask reaches the operator.
 // Reviewers are profiles tried in order, falling back on quota errors like planners.
 import { runAgent } from "./agent.ts";
-import { REPO_ROOT } from "./paths.ts";
+import { WORK_ROOT } from "./paths.ts";
 import { scratchDir } from "./project.ts";
 import { isUnavailableError } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable } from "./quotas.ts";
@@ -45,7 +45,7 @@ function abbreviate(text: string): string {
   let out = text.replaceAll(scratch, "$SCRATCH");
   // macOS: /var/folders is also reached as /private/var/folders.
   if (scratch.startsWith("/var/")) out = out.replaceAll("/private" + scratch, "$SCRATCH");
-  return out.replaceAll(REPO_ROOT, "$REPO");
+  return out.replaceAll(WORK_ROOT(), "$REPO");
 }
 
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
@@ -66,7 +66,7 @@ const POLICY = `Policy:
 - ask: everything else, or when the action is ambiguous or its effect depends on something you cannot see.
 Commands joined with &&, ;, | or newlines are judged as a whole: deny if any part is denied, ask if any part needs asking.`;
 
-function context({ taskId, taskTitle, tool, input, cwd = REPO_ROOT }: ReviewRequest, history: string[]): string {
+function context({ taskId, taskTitle, tool, input, cwd = WORK_ROOT() }: ReviewRequest, history: string[]): string {
   const where =
     tool === "Bash"
       ? `- Shell working directory when the action runs (tracked by the runner; resolve relative paths and \`cd\` from it): ${abbreviate(cwd)}\n`
@@ -75,7 +75,7 @@ function context({ taskId, taskTitle, tool, input, cwd = REPO_ROOT }: ReviewRequ
     ? `- Shell commands this session already ran, oldest first (earlier setup commands included):\n${history.map((c) => "  $ " + c).join("\n")}\n`
     : "";
   return `Context:
-- $REPO, the repository: ${REPO_ROOT}
+- $REPO, the repository: ${WORK_ROOT()}
 - $SCRATCH, the scratch directory: ${scratchDir()}
 - Task: ${taskId}: ${taskTitle}
 ${where}${commands}

@@ -1,12 +1,12 @@
 // Synchronous process helpers and the git queries the runner relies on.
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 
-import { REPO_ROOT } from "./paths.ts";
+import { WORK_ROOT } from "./paths.ts";
 
 /** Runs a command from the repository root and captures its output as text. */
 export function run(command: string, argv: string[], options: SpawnSyncOptions = {}) {
   return spawnSync(command, argv, {
-    cwd: REPO_ROOT,
+    cwd: WORK_ROOT(),
     encoding: "utf8",
     maxBuffer: 128 * 1024 * 1024,
     ...options,

@@ -5,7 +5,7 @@ import path from "node:path";
 import { completeTask } from "../execute.ts";
 import { dirtyFiles, git, stagedFiles, stashPush } from "../git.ts";
 import { writeJsonAtomic } from "../json.ts";
-import { REPO_ROOT } from "../paths.ts";
+import { WORK_ROOT } from "../paths.ts";
 import { planPayload, planTasks, runTask, warnUnresolvedRefs } from "../planning.ts";
 import { project } from "../project.ts";
 import { EXECUTION_KEYS, isUnresolved, readQueue, saveQueue, verifyQueue } from "../queue.ts";
@@ -30,7 +30,7 @@ export type RunMode = "run" | "resume" | "retry" | "recover" | "replan";
 type RecoveryMode = Exclude<RunMode, "run" | "replan">;
 
 function assertRunnerSetup(): void {
-  if (path.resolve(git("rev-parse", "--show-toplevel")) !== path.resolve(REPO_ROOT)) {
+  if (path.resolve(git("rev-parse", "--show-toplevel")) !== path.resolve(WORK_ROOT())) {
     throw Error("Runner must be at Git root");
   }
 }

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { readJson } from "./json.ts";
-import { DATA_DIR, PROJECTS_DIR } from "./paths.ts";
+import { DATA_DIR, PROJECTS_DIR, setWorkRoot } from "./paths.ts";
 import { activeProjectName } from "./projects.ts";
 import type { Config } from "./types.ts";
 import { dim } from "./view.ts";
@@ -42,6 +42,12 @@ export function loadProject(): LoadedProject {
   const dir = path.join(PROJECTS_DIR, name);
   const stateDir = path.join(dir, "state");
   const config: Config = { ...globalConfig(), ...readJson<Partial<Config>>(path.join(dir, "config.json")) };
+  if (config.worktree) {
+    if (!fs.existsSync(config.worktree.path)) {
+      throw Error(`The worktree of project ${name} is missing (${config.worktree.path}); recreate it with: roadmap project worktree ${name}`);
+    }
+    setWorkRoot(config.worktree.path);
+  }
   loaded = {
     name,
     dir,
@@ -50,7 +56,7 @@ export function loadProject(): LoadedProject {
     config,
     profiles: Object.keys(config.profiles),
   };
-  console.log(dim(`Project: ${name}`));
+  console.log(dim(`Project: ${name}${config.worktree ? ` · ${config.worktree.branch} in ${config.worktree.path}` : ""}`));
   return loaded;
 }
 
@@ -65,6 +71,13 @@ export const loadedProject = (): LoadedProject | null => loaded;
 /** Scratch space outside the repository (never committed); Claude gets it via --add-dir. */
 export function scratchDir(): string {
   const dir = path.join(os.tmpdir(), "roadmap-runner", project().name);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** The project's checkpoints (agent handoff notes); Claude gets it via --add-dir, as it may sit outside a worktree. */
+export function checkpointsDir(): string {
+  const dir = path.join(project().stateDir, "checkpoints");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

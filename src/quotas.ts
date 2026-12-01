@@ -2,7 +2,7 @@
 import fs from "node:fs";
 
 import { readJson, writeJsonAtomic } from "./json.ts";
-import { QUOTA_FILE, REPO_ROOT } from "./paths.ts";
+import { QUOTA_FILE, WORK_ROOT } from "./paths.ts";
 import { commandFor, profileConfig, providerOfProfile } from "./profiles.ts";
 import { project } from "./project.ts";
 import { probeCodexRateLimits } from "./providers/codex-probe.ts";
@@ -58,7 +58,7 @@ export async function isAvailable(name: string): Promise<boolean> {
   const profile = profileConfig(name);
   if (providerOfProfile(name) !== "codex" || project().config.quotaPolicy?.preflight === false) return true;
 
-  const snapshot = await probeCodexRateLimits(commandFor(name), REPO_ROOT);
+  const snapshot = await probeCodexRateLimits(commandFor(name), WORK_ROOT());
   const bucketId = profile.quotaBucket ?? "codex";
   const bucket = snapshot?.rateLimitsByLimitId?.[bucketId] ?? (bucketId === "codex" ? snapshot?.rateLimits : null);
   const full = [bucket?.primary, bucket?.secondary].filter((window) => (window?.usedPercent ?? 0) >= 100);

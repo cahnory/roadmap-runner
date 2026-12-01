@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { git } from "../git.ts";
 import { readJson, writeJsonAtomic } from "../json.ts";
+import { manifest, packageManager } from "../repository.ts";
 import { DATA_DIR, DATA_DIR_NAME, PACKAGE_DIR, PROJECTS_DIR, REPO_ROOT } from "../paths.ts";
 import { activeProjectName, createProject, listProjects, setActiveProject, validProjectName } from "../projects.ts";
 import { providerOf } from "../providers/argv.ts";
@@ -43,26 +44,11 @@ function locate(command: string): string | null {
   return executable(local) ? local : null;
 }
 
-/** The repository's package manager, from package.json's packageManager or the lockfile. */
-function packageManager(manifest: { packageManager?: string }): string {
-  const declared = manifest.packageManager?.split("@")[0];
-  if (declared) return declared;
-  const lockfiles: [string, string][] = [
-    ["pnpm-lock.yaml", "pnpm"],
-    ["yarn.lock", "yarn"],
-    ["bun.lock", "bun"],
-    ["bun.lockb", "bun"],
-  ];
-  return lockfiles.find(([file]) => fs.existsSync(path.join(REPO_ROOT, file)))?.[1] ?? "npm";
-}
-
 /** The validation command: the package's `check` script, else `test`; null when there is neither. */
 function validationCommand(): string[] | null {
-  const file = path.join(REPO_ROOT, "package.json");
-  if (!fs.existsSync(file)) return null;
-  const manifest = readJson<{ packageManager?: string; scripts?: Record<string, string> }>(file);
-  const script = ["check", "test"].find((name) => manifest.scripts?.[name]);
-  return script ? [packageManager(manifest), "run", script] : null;
+  const scripts = manifest()?.scripts;
+  const script = ["check", "test"].find((name) => scripts?.[name]);
+  return script ? [packageManager()!, "run", script] : null;
 }
 
 /** Keeps the profiles whose provider CLI is installed, and the planner and reviewer lists that use them. */

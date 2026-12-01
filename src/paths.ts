@@ -43,5 +43,18 @@ export const PROJECTS_DIR = path.join(DATA_DIR, "projects");
 
 export const ACTIVE_PROJECT_FILE = path.join(DATA_DIR, "active-project.json");
 
-/** Path relative to the repository root, for display and prompts. */
-export const relativeToRepo = (file: string): string => path.relative(REPO_ROOT, file);
+/**
+ * Where agents work, git runs and validation checks: the main checkout (REPO_ROOT), or the active
+ * project's own worktree once the project is loaded (project.ts).
+ */
+let workRoot = REPO_ROOT;
+export const WORK_ROOT = (): string => workRoot;
+export const setWorkRoot = (dir: string): void => {
+  workRoot = dir;
+};
+
+/** Path relative to the work root for display and prompts; absolute when outside it (runner data seen from a worktree). */
+export const relativeToRepo = (file: string): string => {
+  const relative = path.relative(workRoot, file);
+  return relative.startsWith("..") || path.isAbsolute(relative) ? file : relative;
+};

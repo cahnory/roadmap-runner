@@ -13,8 +13,8 @@ import { grant, scopeLabel, type GrantScope } from "./grants.ts";
 import { notify } from "./notify.ts";
 import { reviewAction, type Review } from "./review.ts";
 import { cwdAfter, describeToolUse, ruleAllows, suggestRules } from "./permissions.ts";
-import { REPO_ROOT } from "./paths.ts";
-import { scratchDir } from "./project.ts";
+import { WORK_ROOT } from "./paths.ts";
+import { checkpointsDir, scratchDir } from "./project.ts";
 import { askSelectWithTimeout, askText, interactive } from "./ui.ts";
 import { detail as detailLine, emit, warn, withHeldOutput } from "./view.ts";
 
@@ -72,7 +72,7 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
   const commands: string[] = [];
   const MAX_COMMANDS = 60;
   const pendingCommands = new Map<string, string>();
-  let shellCwd = REPO_ROOT;
+  let shellCwd = WORK_ROOT();
   // Unix socket paths are limited to ~104 bytes: keep it in the system temp directory.
   const socketPath = path.join(os.tmpdir(), `roadmap-runner-${process.pid}.sock`);
   fs.rmSync(socketPath, { force: true });
@@ -223,7 +223,7 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
           if (content.is_error && /requires approval|permission|denied|not allowed/i.test(text)) continue;
           commands.push(command);
           if (commands.length > MAX_COMMANDS) commands.shift();
-          shellCwd = cwdAfter(command, shellCwd, REPO_ROOT, [scratchDir()]);
+          shellCwd = cwdAfter(command, shellCwd, WORK_ROOT(), [scratchDir(), checkpointsDir()]);
         }
       }
     },

@@ -15,12 +15,12 @@ import {
 } from "../projects.ts";
 import { isUnresolved } from "../queue.ts";
 import { askSelect, interactive } from "../ui.ts";
-import type { Queue } from "../types.ts";
+import type { Config, Queue } from "../types.ts";
 
 export type ProjectCommand = "new" | "import" | "switch" | "rename" | "list" | "current";
 
 /**
- * All projects share HEAD and the worktree, so switching requires a clean worktree. The one exception:
+ * Projects in the main checkout share HEAD and its files, so switching requires a clean checkout. The one exception:
  * the first import may carry over a dirty interrupted task, if HEAD still matches its baseCommit.
  */
 function assertCanImportDirty(sourceDir: string): void {
@@ -54,9 +54,12 @@ export async function runProjectCommand(op: ProjectCommand, operands: string[]):
     return;
   }
 
-  // Commands that change the active project.
-  if (stagedFiles()) throw Error("Unstage changes before switching projects");
-  if (dirtyFiles()) {
+  // Commands that change the active project. A project in the main checkout leaves its unfinished
+  // work there, so switching away needs it clean; a project with its own worktree leaves it alone.
+  const active = activeProjectName();
+  const activeInMainCheckout = !active || !readJson<Partial<Config>>(path.join(PROJECTS_DIR, active, "config.json")).worktree;
+  if (activeInMainCheckout && stagedFiles()) throw Error("Unstage changes before switching projects");
+  if (activeInMainCheckout && dirtyFiles()) {
     if (op !== "import" || activeProjectName()) throw Error("Clean project worktree before switching projects");
     assertCanImportDirty(path.resolve(REPO_ROOT, operands[1] ?? DATA_DIR));
   }

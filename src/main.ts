@@ -11,6 +11,7 @@ import { Argument, Command, Flag } from "effect/cli";
 import { init } from "./commands/init.ts";
 import { doctor, dryRun } from "./commands/inspect.ts";
 import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
+import { createProjectWorktree, syncProjectWorktree } from "./worktrees.ts";
 import { runRoadmap, runStartedAt, type RunMode } from "./commands/run.ts";
 import { verifyConfig } from "./config.ts";
 import { controls } from "./controls.ts";
@@ -18,7 +19,7 @@ import { readJson } from "./json.ts";
 import { printStatus, watch } from "./monitor.ts";
 import { notify } from "./notify.ts";
 import { setOptions } from "./options.ts";
-import { LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
+import { LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
 import { loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { activeProjectName, createProject } from "./projects.ts";
@@ -52,7 +53,7 @@ function openProject(checkRoadmaps = true): void {
   verifyConfig();
   if (!checkRoadmaps) return;
   for (const roadmap of config.roadmaps ?? ["ROADMAP.md"]) {
-    if (!fs.existsSync(path.join(REPO_ROOT, roadmap))) throw Error("Missing roadmap: " + roadmap);
+    if (!fs.existsSync(path.join(WORK_ROOT(), roadmap))) throw Error("Missing roadmap: " + roadmap);
   }
 }
 
@@ -320,6 +321,11 @@ const roadmaps = Argument.String("roadmap").pipe(
   Argument.withDescription("Roadmap files, relative to the repository root (default ROADMAP.md)."),
   Argument.variadic(),
 );
+const projectOrActive = (name: string | undefined): string => {
+  const resolved = name ?? activeProjectName();
+  if (!resolved) throw Error("No active project; name one.");
+  return resolved;
+};
 const projectAction = (op: ProjectCommand, operands: (string | undefined)[]) =>
   action(() => withLock(() => runProjectCommand(op, operands.filter((o): o is string => o != null))));
 
@@ -341,14 +347,24 @@ const project = Command.make("project").pipe(
           Flag.withDescription("Make it the active project even if another one is active (needs the lock and a clean worktree)."),
           Flag.withDefault(false),
         ),
+        worktree: Flag.Boolean("worktree").pipe(
+          Flag.withDescription("Give the project its own Git worktree and branch (see roadmap project worktree)."),
+          Flag.withDefault(false),
+        ),
       },
-      ({ name, roadmaps, activate }) =>
+      ({ name, roadmaps, activate, worktree }) =>
         activate || !activeProjectName()
-          ? projectAction("new", [name, ...roadmaps])
+          ? action(() =>
+              withLock(async () => {
+                await runProjectCommand("new", [name, ...roadmaps]);
+                if (worktree) createProjectWorktree(name, undefined);
+              }),
+            )
           : // Creating a project that is not activated touches only projects/<name>: no lock, safe during a run.
             action(() => {
               createProject(name, null, [...roadmaps]);
               log.info(`Created project ${name} (not active; activate with: roadmap project switch ${name})`);
+              if (worktree) createProjectWorktree(name, undefined);
             }),
     ).pipe(
       Command.withDescription(
@@ -377,6 +393,31 @@ const project = Command.make("project").pipe(
       },
       ({ name }) => projectAction("switch", [name]),
     ).pipe(Command.withDescription("Activate a project. Requires a clean worktree.")),
+    Command.make(
+      "worktree",
+      {
+        name: projectName("Project (default: the active one).").pipe(Argument.withDefault(undefined)),
+        base: Flag.String("base").pipe(
+          Flag.withDescription("Branch to start from (default: the main checkout's current branch)."),
+          Flag.withDefault(undefined),
+        ),
+      },
+      ({ name, base }) =>
+        action(() => withLock(async () => void createProjectWorktree(projectOrActive(name), base))),
+    ).pipe(
+      Command.withDescription(
+        "Give a project its own Git worktree (<repo>.worktrees/<name>) on branch roadmap/<name>, and install its dependencies there. The main checkout stays yours; deliver the branch when you choose.",
+      ),
+    ),
+    Command.make(
+      "sync",
+      { name: projectName("Project (default: the active one).").pipe(Argument.withDefault(undefined)) },
+      ({ name }) => action(() => withLock(async () => syncProjectWorktree(projectOrActive(name)))),
+    ).pipe(
+      Command.withDescription(
+        "Merge the base branch into the project's branch, so it sees your own commits and roadmap edits. Needs no task in progress.",
+      ),
+    ),
     Command.make(
       "rename",
       { name: projectName("Current name."), to: Argument.String("new-name").pipe(Argument.withDescription("New name.")) },

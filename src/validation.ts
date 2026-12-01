@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { headCommit, stagedFiles } from "./git.ts";
-import { REPO_ROOT, relativeToRepo } from "./paths.ts";
+import { WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { project } from "./project.ts";
 import { validationLabel } from "./prompts.ts";
 import type { Task, ValidationFailure } from "./types.ts";
@@ -19,7 +19,7 @@ interface CommandOutcome {
 /** Runs a command into a log file without blocking the event loop (the spinner keeps turning). */
 function runLogged(executable: string, argv: string[], fd: number, timeoutMs: number): Promise<CommandOutcome> {
   return new Promise((resolve) => {
-    const child = spawn(executable, argv, { cwd: REPO_ROOT, stdio: ["ignore", fd, fd], detached: true });
+    const child = spawn(executable, argv, { cwd: WORK_ROOT(), stdio: ["ignore", fd, fd], detached: true });
     // The command leads its own process group: stop it with everything it started.
     const killGroup = (signal: NodeJS.Signals) => {
       try {

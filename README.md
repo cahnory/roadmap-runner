@@ -119,6 +119,21 @@ roadmap project switch docs
 
 A project can override any setting in `.roadmap-runner/projects/<name>/config.json`, and its prompts live in `.roadmap-runner/projects/<name>/prompts/`.
 
+## Working on a separate branch
+
+By default the runner works and commits in your checkout, so you shouldn't edit files there during a run. Give a project its own worktree and it works on a separate branch in a separate folder instead, and your checkout stays free:
+
+```sh
+roadmap project worktree          # for the active project
+roadmap project new api ROADMAP.api.md --worktree
+```
+
+The project then works in `<your-repo>.worktrees/<project>` on the branch `roadmap/<project>`. Its dependencies are installed there first (your package manager's locked install, or the commands in `worktreeSetup`).
+
+- **Deliver** the work when you choose: push `roadmap/<project>` and open a pull request, or merge it yourself. The runner never pushes.
+- **Bring your own changes in** (commits, roadmap edits) with `roadmap project sync`: it merges your base branch into the project's branch between tasks. If the merge conflicts, it is undone and the files are listed, so you can merge by hand.
+- Each project can have its own worktree, so several roadmaps progress on separate branches.
+
 ## Costs
 
 The runner starts each task with the cheapest suitable model and escalates only when needed. `roadmap stats` shows tokens, cost and duration by model and by task, so you can spot expensive tasks and tune the model descriptions the planner chooses from.
@@ -157,7 +172,7 @@ With another package manager, copy the folders from the package's `skills/` dire
 | `roadmap dry` | Preview the queue, model ladders and commit messages |
 | `roadmap doctor` | Check the setup |
 | `roadmap stats` | Tokens, cost and duration |
-| `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import` |
+| `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync` |
 
 `roadmap <command> --help` details each one. `roadmap --completions zsh` prints shell completions.
 

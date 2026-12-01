@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parseJsonLines } from "./json.ts";
-import { LOCK_DIR, REPO_ROOT, relativeToRepo } from "./paths.ts";
+import { LOCK_DIR, WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { isKnownProfile, preferredProfiles, providerOfProfile } from "./profiles.ts";
 import { project } from "./project.ts";
 import { checkpointFile } from "./prompts.ts";
@@ -103,7 +103,7 @@ export function printStatus(): void {
   const info = sessionInfo(latest);
   const logPath = path.join(stateDir, latest);
   const steps = parseJsonLines(fs.readFileSync(logPath, "utf8")).flatMap((e) =>
-    describeEvent(info.provider, e, REPO_ROOT),
+    describeEvent(info.provider, e, WORK_ROOT()),
   );
   const modifiedAt = fs.statSync(logPath).mtimeMs;
   const elapsed = formatDuration((pid ? Date.now() : modifiedAt) - info.started);
@@ -169,7 +169,7 @@ export async function watch(): Promise<void> {
           } catch {
             continue;
           }
-          for (const step of describeEvent(followed.provider, event, REPO_ROOT)) {
+          for (const step of describeEvent(followed.provider, event, WORK_ROOT())) {
             console.log("  " + styleStep(`[${formatDuration(Date.now() - followed.started)}] ${step}`));
           }
         }

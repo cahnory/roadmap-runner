@@ -80,6 +80,10 @@ export interface Config {
   commitConvention?: string;
   commitPattern?: string;
   commitScope?: string;
+  /** The project's own Git worktree, set by `roadmap project worktree`: agents work and commit there. */
+  worktree?: ProjectWorktree;
+  /** Commands run in a new worktree before its first task; default: the package manager's locked install. */
+  worktreeSetup?: string[][];
   /**
    * Claude only, in a terminal: ask the operator when an agent needs a permission outside the allow
    * list. Unanswered after timeoutSeconds (default 120; any key stops the countdown), it is denied.
@@ -212,3 +216,12 @@ export interface UsageRecord {
 }
 
 export type Quotas = Record<string, { until: number; reason: string }>;
+
+export interface ProjectWorktree {
+  /** Absolute path of the worktree. */
+  path: string;
+  /** Branch checked out there, e.g. roadmap/<project>. */
+  branch: string;
+  /** Branch the worktree started from, merged in by `roadmap project sync`. */
+  base: string;
+}

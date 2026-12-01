@@ -7,7 +7,7 @@ import { commitConvention } from "./commits.ts";
 import { readJson } from "./json.ts";
 import { PACKAGE_DIR, relativeToRepo } from "./paths.ts";
 import { plannableProfiles, providersInUse } from "./profiles.ts";
-import { project, scratchDir } from "./project.ts";
+import { checkpointsDir, project, scratchDir } from "./project.ts";
 import { TASK_ID_PATTERN } from "./queue.ts";
 import { roadmapExcerpts } from "./roadmap.ts";
 import type { AgentKind, Task, ValidationFailure } from "./types.ts";
@@ -64,7 +64,7 @@ export function schemaFor(kind: AgentKind): any {
   return schema;
 }
 
-export const checkpointFile = (task: Task): string => path.join(project().stateDir, "checkpoints", task.id + ".md");
+export const checkpointFile = (task: Task): string => path.join(checkpointsDir(), task.id + ".md");
 
 export function implementPayload(task: Task, resuming: boolean) {
   const { id, title, instructions, acceptance, files, dependsOn } = task;
