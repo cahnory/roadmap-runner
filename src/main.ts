@@ -11,6 +11,7 @@ import { Argument, Command, Flag } from "effect/cli";
 import { assertGitRepository, init } from "./commands/init.ts";
 import { doctor, dryRun } from "./commands/inspect.ts";
 import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
+import { compactCommand } from "./compaction.ts";
 import { closeProject, createProjectWorktree, reopenProject, syncProjectWorktree } from "./worktrees.ts";
 import { runRoadmap, runStartedAt, type RunMode } from "./commands/run.ts";
 import { verifyConfig } from "./config.ts";
@@ -198,6 +199,37 @@ const replan = runCommand(
   "replan",
   "Back up the queue and keep only done tasks; the next run plans again.",
   {},
+);
+
+const compact = Command.make(
+  "compact",
+  {
+    milestone: Argument.String("milestone").pipe(
+      Argument.withDescription("Milestone ID to compact (default: every section that calls for it)."),
+      Argument.withDefault(undefined),
+    ),
+    list: Flag.Boolean("list").pipe(
+      Flag.withDescription("Show each milestone section's size and whether it calls for compaction, without changing anything."),
+      Flag.withDefault(false),
+    ),
+  },
+  ({ milestone, list }) =>
+    list
+      ? action(async () => {
+          openProject();
+          await compactCommand(undefined, true);
+        })
+      : action(() =>
+          withLock(async () => {
+            openProject();
+            await compactCommand(milestone, false);
+          }),
+        ),
+).pipe(
+  Command.withDescription(
+    "Rewrite a milestone's roadmap section shorter (its status notes condensed, links and checklists kept), then validate and commit it. Runs automatically when a milestone closes or its section outgrows compactionThresholdChars, unless compaction is manual or off.",
+  ),
+  Command.withExamples([{ command: "roadmap compact PGA-08" }, { command: "roadmap compact --list" }]),
 );
 
 const dry = Command.make("dry", {}, () =>
@@ -501,7 +533,7 @@ const roadmap = Command.make("roadmap").pipe(
   Command.withDescription(
     "Roadmap runner: plans tasks from a roadmap, has an agent (Claude Code or Codex) implement each one with the cheapest suitable model, validates and commits it.",
   ),
-  Command.withSubcommands([init_, run, resume, retry, recover, replan, reload_, status, watch_, report, dry, stats, doctor_, project]),
+  Command.withSubcommands([init_, run, resume, retry, recover, replan, reload_, status, watch_, report, dry, compact, stats, doctor_, project]),
 );
 
 // Entry ---------------------------------------------------------------------------------------

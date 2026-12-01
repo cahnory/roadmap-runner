@@ -32,7 +32,7 @@ Version the roadmap in Git, ideally with the project's other roadmaps in one fol
 5. **Out of scope**: what must not be done, even when it looks related.
 6. **References**: links to docs, specifications and related roadmaps.
 
-A milestone overview table (ID, dependencies, deliverable, status) at the top of the milestones helps both the planner and you.
+A milestone overview table (ID, dependencies, deliverable, `Status`) at the top of the milestones helps both the planner and you. The runner keeps its `Status` column in step with the checklists, and also the `class … done` / `class … active` lines of a Mermaid dependency diagram that defines `classDef done` and `classDef active`, with node labels starting with the milestone ID (`P1[PGA-01 Corpus]`). When a milestone closes or its section grows long, the runner compacts the section (condensed notes, details left to linked records): keep detailed progress in records such as a `docs/` file and link to them.
 
 ## Writing rules
 

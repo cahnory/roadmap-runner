@@ -122,7 +122,13 @@ export async function runAgent(
     });
     const r = result.result as { tasks?: unknown[]; status?: string; decision?: string };
     const outcome =
-      kind === "plan" ? `planned(${r.tasks?.length ?? 0})` : kind === "review" || kind === "investigate" ? String(r.decision) : String(r.status);
+      kind === "plan"
+        ? `planned(${r.tasks?.length ?? 0})`
+        : kind === "review" || kind === "investigate"
+          ? String(r.decision)
+          : kind === "compact"
+            ? "compacted"
+            : String(r.status);
     const label = kind === "plan" ? `done · ${r.tasks?.length ?? 0} tasks planned` : outcome;
     session.done([label, duration(startedAt), costLabel(result.usage)].filter(Boolean).join(" · "));
     logUsage({ ...record, durationMs: Date.now() - startedAt, usage: result.usage, outcome });

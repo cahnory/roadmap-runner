@@ -157,7 +157,7 @@ function claudeArgv({
   const planning = kind !== "implement";
 
   let tools: string[];
-  if (kind === "review") {
+  if (kind === "review" || kind === "compact") {
     // The reviewer judges the action from its description only.
     tools = ["--tools", ""];
   } else if (kind === "investigate") {

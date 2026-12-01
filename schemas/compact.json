@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "section": { "type": "string" },
+    "commitMessage": { "type": "string" },
+    "summary": { "type": "string" }
+  },
+  "required": ["section", "commitMessage", "summary"],
+  "additionalProperties": false
+}

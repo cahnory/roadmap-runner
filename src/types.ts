@@ -6,7 +6,7 @@ export type ProviderName = "codex" | "claude";
  * `review`: automatic review of a tool use outside the allow list (approvals.reviewers);
  * `investigate`: its second pass, with read-only file access, after a review answered ask.
  */
-export type AgentKind = "plan" | "implement" | "review" | "investigate";
+export type AgentKind = "plan" | "implement" | "review" | "investigate" | "compact";
 
 export interface Profile {
   /** Defaults to codex (backward compatible). */
@@ -82,6 +82,20 @@ export interface Config {
   commitScope?: string;
   /** The project's own Git worktree, set by `roadmap project worktree`: agents work and commit there. */
   worktree?: ProjectWorktree;
+  /** Keep the milestone table's Status column and the diagram's classes in sync with the checklists (default true). */
+  statusSync?: boolean;
+  /** Status column values; defaults: "✅ Done", "🟡 In progress", "Pending". */
+  statusLabels?: Partial<Record<"done" | "active" | "pending", string>>;
+  /**
+   * Roadmap compaction: "auto" compacts a milestone's section when it closes or outgrows
+   * compactionThresholdChars; "manual" only suggests `roadmap compact`; "off" never. Default: "auto"
+   * when Git tracks the roadmaps (the rewrite is a reviewable commit), else "manual".
+   */
+  compaction?: "auto" | "manual" | "off";
+  /** Section size that calls for compaction (default: 40% of maxExcerptChars). */
+  compactionThresholdChars?: number;
+  /** Profiles for compaction sessions, in fallback order (default: plannerProfiles). */
+  compactionProfiles?: string[];
   /** Set by `roadmap project close`: the project is finished and no longer runs until reopened. */
   closed?: ProjectClosure;
   /** New projects get their own worktree unless created with --no-worktree. */

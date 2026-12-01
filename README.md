@@ -138,6 +138,15 @@ The project then works in `<your-repo>.worktrees/<project>` on the branch `roadm
 - **Close the project** when it is finished and its branch merged: `roadmap project close` checks that the branch is merged into its base (fetching the base's upstream first, so a pull request merged on the server counts, squash merges included), then removes the worktree and the branch, and stops the project from running. Its data in `.roadmap-runner/projects/<name>/` stays, for its history and stats; `roadmap project reopen` undoes the closure.
 - **Version your roadmap** if you can: it then travels with the project's branch, and its updates have a history. It can also stay out of Git: if Git ignores it (for example through `.git/info/exclude`), it stays in your checkout: the runner copies it into the worktree for each agent session and copies the agent's updates back. If you edited it in the meantime, your version is kept and the agent's is saved beside it. A tracked roadmap is simply part of the project's branch.
 
+## Keeping the roadmap readable
+
+Agents tick a milestone's checkboxes and add a short status note under them. The runner keeps the rest in step:
+
+- **Status.** After each task, the runner updates the `Status` column of the milestone table (✅ Done when every checkbox of the milestone is ticked, 🟡 In progress once one is ticked or one of its tasks is done, Pending otherwise) and, in a Mermaid diagram that defines `classDef done` and `classDef active`, the `class … done` and `class … active` lines. It only updates what your roadmap already has; a cell holding your own value (for example "Deferred") is left alone. Set `statusLabels` to use other words, or `"statusSync": false` to turn it off.
+- **Compaction.** Every task of a milestone receives its section verbatim, so the notes that pile up there cost on every later task. When a milestone closes, or its section grows past `compactionThresholdChars` (default: 40% of `maxExcerptChars`), a short session rewrites the section shorter: status notes condensed, details left to the records they link to. The runner keeps the rewrite only if every heading, checklist line, bold-label line (`**Acceptance:**`…), link and task ID is still there and validation passes, then commits it on its own (`roadmap: …`), easy to review or revert.
+
+Compaction is automatic (`"compaction": "auto"`) when Git tracks your roadmaps. A roadmap that Git ignores has no history to undo a bad rewrite, so the runner then only suggests `roadmap compact <milestone>` (`"manual"`); `"off"` disables it. `roadmap compact --list` shows each section's size, and `roadmap compact [milestone]` compacts on demand. Compaction sessions use `compactionProfiles` (default: your planner profiles).
+
 ## Costs
 
 The runner starts each task with the cheapest suitable model and escalates only when needed. `roadmap stats` shows tokens, cost and duration by model and by task, so you can spot expensive tasks and tune the model descriptions the planner chooses from.
@@ -174,6 +183,7 @@ With another package manager, copy the folders from the package's `skills/` dire
 | `roadmap reload` | Like `r`, from another terminal |
 | `roadmap status` / `watch` / `report` | Follow a run |
 | `roadmap dry` | Preview the queue, model ladders and commit messages |
+| `roadmap compact` | Condense a milestone's roadmap section (`--list` shows sizes) |
 | `roadmap doctor` | Check the setup |
 | `roadmap stats` | Tokens, cost and duration |
 | `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync`, `close`, `reopen` |

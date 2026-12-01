@@ -9,9 +9,11 @@ import { fixPrompt, implementPayload } from "./prompts.ts";
 import { AgentError, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable, QuotaExhausted } from "./quotas.ts";
 import { saveQueue } from "./queue.ts";
+import { copyRoadmapsOut } from "./roadmap-files.ts";
+import { syncRoadmapStatus } from "./roadmap-status.ts";
 import type { ImplementResult, ImplementStatus, PermissionDenial, Queue, Task } from "./types.ts";
 import { logUsage } from "./usage.ts";
-import { dim, success, taskStart, warn } from "./view.ts";
+import { detail, dim, success, taskStart, warn } from "./view.ts";
 import { assertSafe, validate } from "./validation.ts";
 
 const IMPLEMENT_STATUSES: readonly ImplementStatus[] = ["done", "blocked", "escalate", "rescope"];
@@ -167,6 +169,12 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
         }
 
         if (result.status === "done") {
+          // Status views follow the checklists the agent ticked; validated and committed with the task.
+          const synced = syncRoadmapStatus(queue, [task.id]);
+          if (synced.length) {
+            copyRoadmapsOut();
+            detail(`status synced in ${synced.join(", ")}`);
+          }
           const startedAt = Date.now();
           const failure = await validate(task);
           logUsage({

@@ -1,6 +1,7 @@
 // Planning new tasks, and replanning a task whose implementer asked for a rescope.
 import { runAgent, runOnFirstAvailableSession } from "./agent.ts";
 import { plannerProfiles } from "./config.ts";
+import { compactAfterTask } from "./compaction.ts";
 import { executeTask } from "./execute.ts";
 import { dirtyFiles, stagedFiles, stashPush, stashRestore } from "./git.ts";
 import { copyRoadmapsIn } from "./roadmap-files.ts";
@@ -226,4 +227,5 @@ export async function runTask(task: Task, queue: Queue, resume: boolean): Promis
   copyRoadmapsIn();
   const outcome = await executeTask(task, queue, resume);
   if (outcome?.rescope) await rescopeTask(task, queue, outcome.rescope);
+  else if (task.status === "done") await compactAfterTask(task, queue);
 }

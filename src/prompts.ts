@@ -43,8 +43,24 @@ function implementationRules(): string {
 - \`summary\`: at most 10 lines (what changed, checks run and their results, open issues). It is handed to the next attempt if any.`;
 }
 
+/** Built-in prompt of compaction sessions; a project may replace it with prompts/compact.md. */
+function compactionPrompt(): string {
+  return `You compact one milestone section of a project roadmap. Agents receive this section verbatim with every task of the milestone, so its length costs on every task; progress details belong in the records it links to (design records, docs), which stay. Rewrite the section shorter without losing what a later task needs.
+
+Keep exactly, character for character: the heading line, every sub-heading, every top-level checklist line (\`- [ ]\` or \`- [x]\` at the start of a line), and every line that starts with a bold label (\`**Acceptance:**\`, \`**Design:**\`, ...).
+Keep every link target and every task ID of the milestone (\`<milestone>-<n>...\`) at least once.
+Condense the rest, mainly the nested status notes under checklist items and loose notes: one short line per finished task (what now exists, with its record link), measurements and implementation details dropped when a linked record holds them, "Remaining" notes merged into one line per item, statements that later notes supersede dropped. For a closed milestone (\`state\` done), the outcome of each item is enough.
+Do not add information, change checkbox states or reorder items. Keep the file's Markdown style (list markers, indentation, one line per list item).
+Return \`section\`: the whole new section, starting with its heading line; \`commitMessage\`: the commit subject (convention: ${commitConvention()}); \`summary\`: one line on what you condensed.`;
+}
+
 export function buildPrompt(kind: AgentKind, payload: unknown): string {
-  const template = fs.readFileSync(path.join(project().dir, "prompts", kind + ".md"), "utf8").trim();
+  const custom = path.join(project().dir, "prompts", kind + ".md");
+  if (kind === "compact") {
+    const template = fs.existsSync(custom) ? fs.readFileSync(custom, "utf8").trim() : compactionPrompt();
+    return `${template}\n\nInput (JSON):\n${JSON.stringify(payload)}\n`;
+  }
+  const template = fs.readFileSync(custom, "utf8").trim();
   const rules = kind === "plan" ? planningRules() : implementationRules();
   return `${template}\n\n${rules}\n\nInput (JSON):\n${JSON.stringify(payload)}\n`;
 }

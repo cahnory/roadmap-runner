@@ -24,7 +24,9 @@ function roadmapFiles(): string[] {
 }
 
 const inWorktree = (): boolean => path.resolve(WORK_ROOT()) !== path.resolve(REPO_ROOT);
-const tracked = (file: string): boolean => run("git", ["ls-files", "--error-unmatch", "--", file]).status === 0;
+/** Whether Git tracks the file in the work root. */
+export const isTracked = (file: string): boolean => run("git", ["ls-files", "--error-unmatch", "--", file]).status === 0;
+const tracked = isTracked;
 const ignored = (file: string): boolean => run("git", ["check-ignore", "-q", "--", file]).status === 0;
 
 /** Copies the ignored roadmaps of the main checkout into the project's worktree. */
