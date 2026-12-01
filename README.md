@@ -149,7 +149,7 @@ Compaction is automatic (`"compaction": "auto"`) when Git tracks your roadmaps. 
 
 ## Costs
 
-The runner starts each task with the cheapest suitable model and escalates only when needed. `roadmap stats` shows tokens, cost and duration by model and by task, so you can spot expensive tasks and tune the model descriptions the planner chooses from.
+The runner starts each task with the cheapest suitable model and escalates only when needed. `roadmap stats` shows tokens, cost and duration by model and by task (for the active project, a named one, or `--all`), so you can spot expensive tasks and tune the model descriptions the planner chooses from.
 
 When a provider's quota is reached, the runner moves to the other provider or waits for the reset (up to `quotaPolicy.maxWaitHours`). It never buys extra usage; turn off overage billing on your provider accounts yourself.
 
@@ -185,7 +185,7 @@ With another package manager, copy the folders from the package's `skills/` dire
 | `roadmap dry` | Preview the queue, model ladders and commit messages |
 | `roadmap compact` | Condense a milestone's roadmap section (`--list` shows sizes) |
 | `roadmap doctor` | Check the setup |
-| `roadmap stats` | Tokens, cost and duration |
+| `roadmap stats [project] [--all]` | Tokens, cost and duration |
 | `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync`, `close`, `reopen` |
 
 `roadmap <command> --help` details each one. `roadmap --completions zsh` prints shell completions.

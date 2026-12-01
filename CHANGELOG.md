@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.0
+
+- An agent session that emits nothing for `idleTimeoutMinutes` (default 15; 0 disables) is stopped instead of running into `timeoutMinutes`. An implementation session is then resumed once, told that a command probably hung; a second silence interrupts the task as before. Time spent waiting for a permission review or the operator does not count as silence.
+- Resumed sessions (the fix after a failed validation, and the new idle resume) record only their own cost: Claude reports the whole session's cost on resume, so stats counted the earlier part again.
+- `roadmap stats` takes a project name or `--all`, and reports on every project when none is active.
+
 ## 3.8.0
 
 - The runner keeps a roadmap's milestone `Status` column and its Mermaid diagram's `class … done|active` lines in step with the checklists, after each task and in the task's commit. It only updates what the roadmap already has; `statusLabels` and `statusSync` configure it.

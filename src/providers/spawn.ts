@@ -18,6 +18,10 @@ export interface SpawnRequest {
   logFile: string;
   stderrFile: string;
   timeoutMs: number;
+  /** Stops the session when it emits no event for this long (0 or absent: never). */
+  idleTimeoutMs?: number;
+  /** While true (e.g. the runner is answering a tool call of the session), silence is expected. */
+  isBusy?: () => boolean;
   heartbeatMs?: number;
   /** Receives each step line (default: plain live output). */
   onStep?: (line: string) => void;
@@ -44,7 +48,10 @@ export function spawnLive(request: SpawnRequest): Promise<SpawnOutcome> {
     let pending = "";
     let steps = 0;
     let lastOutputAt = Date.now();
+    // Last provider event: unlike lastOutputAt, heartbeat lines do not move it.
+    let lastEventAt = Date.now();
     let timedOut = false;
+    let idle = false;
     let settled = false;
     let child: ChildProcess;
 
@@ -78,8 +85,17 @@ export function spawnLive(request: SpawnRequest): Promise<SpawnOutcome> {
       return;
     }
 
+    const idleTimeoutMs = request.idleTimeoutMs ?? 0;
     const heartbeat = setInterval(
       () => {
+        if (request.isBusy?.()) lastEventAt = Date.now();
+        if (idleTimeoutMs > 0 && !idle && !timedOut && Date.now() - lastEventAt >= idleTimeoutMs) {
+          idle = true;
+          say(`✖ no output for ${formatDuration(idleTimeoutMs)}, stopping`);
+          killGroup("SIGTERM");
+          setTimeout(() => killGroup("SIGKILL"), 10000).unref();
+          return;
+        }
         if (Date.now() - lastOutputAt >= heartbeatMs) say(`… still running (${steps} steps)`);
       },
       Math.min(heartbeatMs, 15000),
@@ -116,6 +132,7 @@ export function spawnLive(request: SpawnRequest): Promise<SpawnOutcome> {
     };
 
     child.stdout!.on("data", (chunk: Buffer) => {
+      lastEventAt = Date.now();
       fs.writeSync(logFd, chunk);
       pending += chunk;
       let newline: number;
@@ -148,7 +165,9 @@ export function spawnLive(request: SpawnRequest): Promise<SpawnOutcome> {
           ? Object.assign(Error("EOPERATOR"), { code: "EOPERATOR" })
           : timedOut
             ? Object.assign(Error("ETIMEDOUT"), { code: "ETIMEDOUT" })
-            : undefined,
+            : idle
+              ? Object.assign(Error("EIDLE"), { code: "EIDLE" })
+              : undefined,
       }),
     );
   });

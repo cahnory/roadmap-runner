@@ -35,6 +35,8 @@ export interface ApprovalSession {
   granted: string[];
   /** Feeds the session's events, to remember its recent shell commands for the reviewer. */
   observe(event: Record<string, any>): void;
+  /** True while a request of the session waits for its answer (reviewer or operator). */
+  busy(): boolean;
   close(): void;
 }
 
@@ -73,6 +75,7 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
   const MAX_COMMANDS = 60;
   const pendingCommands = new Map<string, string>();
   let shellCwd = WORK_ROOT();
+  let pending = 0;
   // Unix socket paths are limited to ~104 bytes: keep it in the system temp directory.
   const socketPath = path.join(os.tmpdir(), `roadmap-runner-${process.pid}.sock`);
   fs.rmSync(socketPath, { force: true });
@@ -192,9 +195,11 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
         socket.end(JSON.stringify({ behavior: "deny", message: "Invalid request." }) + "\n");
         return;
       }
+      pending++;
       decide(String(request.tool_name ?? ""), request.input ?? {})
         .catch((): Answer => ({ behavior: "deny", message: "The approval prompt failed; the action was not run." }))
-        .then((answer) => socket.end(JSON.stringify(answer) + "\n"));
+        .then((answer) => socket.end(JSON.stringify(answer) + "\n"))
+        .finally(() => pending--);
     });
     socket.on("error", () => {});
   });
@@ -227,6 +232,7 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
         }
       }
     },
+    busy: () => pending > 0,
     close() {
       server.close();
       fs.rmSync(socketPath, { force: true });

@@ -94,6 +94,12 @@ export function implementPayload(task: Task, resuming: boolean) {
   };
 }
 
+/** Follow-up sent to the same session after the runner stopped it for silence. */
+export function idlePrompt(minutes: number): string {
+  return `The runner stopped this session because it produced no output for ${minutes} minutes: a command probably hung (waiting for input, a server or watcher that never exits, a deadlock) or ran far longer than expected.
+Do not rerun that command as it was. Check git status and your checkpoint, then continue the task with commands that finish on their own (narrower test selections, reduced inputs, no interactive or watch modes), and return the result object with the same schema. If the work needs that command, return blocked and name it.\n`;
+}
+
 /** Follow-up sent to the same session after a validation failure. */
 export function fixPrompt(failure: ValidationFailure): string {
   return `The runner's validation failed after you reported done.

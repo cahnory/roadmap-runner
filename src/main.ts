@@ -24,7 +24,7 @@ import { DATA_DIR, LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
 import { globalConfig, loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { copyRoadmapsIn } from "./roadmap-files.ts";
-import { activeProjectName, createProject } from "./projects.ts";
+import { activeProjectName, createProject, listProjects } from "./projects.ts";
 import { printReport, recordRunEnd } from "./report.ts";
 import type { Queue } from "./types.ts";
 import { printStats } from "./usage.ts";
@@ -249,12 +249,23 @@ const doctor_ = Command.make("doctor", {}, () =>
   }),
 ).pipe(Command.withDescription("Check CLIs, profiles, quotas and roadmap context sections. No lock."));
 
-const stats = Command.make("stats", {}, () =>
-  action(() => {
-    openProject(false);
-    printStats();
-  }),
-).pipe(Command.withDescription("Tokens, cost and duration by kind, profile and task. No lock."));
+const stats = Command.make(
+  "stats",
+  {
+    name: Argument.String("project").pipe(
+      Argument.withDescription("Project to report on (default: the active project, or every project when none is active)."),
+      Argument.withDefault(undefined),
+    ),
+    all: Flag.Boolean("all").pipe(Flag.withDescription("Every project of the repository, closed ones included."), Flag.withDefault(false)),
+  },
+  ({ name, all }) =>
+    action(() => {
+      const projects = listProjects();
+      if (name && !projects.includes(name)) throw Error(`Unknown project ${name}; projects: ${projects.join(", ")}`);
+      const active = activeProjectName();
+      printStats(all ? projects : name ? [name] : active ? [active] : projects);
+    }),
+).pipe(Command.withDescription("Tokens, cost and duration by kind, profile and task, for one project or all of them. No lock."));
 
 const status = Command.make("status", {}, () =>
   action(() => {

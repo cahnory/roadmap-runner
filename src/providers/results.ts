@@ -61,8 +61,23 @@ export function normalizeUsage(
     cacheWrite,
     output: usage.output_tokens ?? 0,
     turns: result.num_turns,
-    costUsd: result.total_cost_usd,
+    costUsd: invocationCost(events) ?? result.total_cost_usd,
   };
+}
+
+/**
+ * Cost of this invocation only. `total_cost_usd` covers the whole session, so a resumed session
+ * (--resume) would count its earlier invocations again; `model_usage_since_last_result` does not.
+ */
+function invocationCost(events: ProviderEvent[]): number | null {
+  let cost: number | null = null;
+  for (const e of events) {
+    if (e.type !== "result" || !e.model_usage_since_last_result) continue;
+    for (const model of Object.values<any>(e.model_usage_since_last_result)) {
+      if (typeof model?.costUSD === "number") cost = (cost ?? 0) + model.costUSD;
+    }
+  }
+  return cost;
 }
 
 /** USD per million tokens (input, output); cache reads cost 0.1x input, cache writes 1.25x. */

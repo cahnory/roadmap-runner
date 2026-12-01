@@ -45,6 +45,12 @@ export function verifyConfig(): void {
   if (!Number.isFinite(config.timeoutMinutes) || config.timeoutMinutes <= 0) {
     throw Error("Invalid config: timeoutMinutes");
   }
+  if (
+    config.idleTimeoutMinutes !== undefined &&
+    (!Number.isFinite(config.idleTimeoutMinutes) || config.idleTimeoutMinutes < 0)
+  ) {
+    throw Error("Invalid config: idleTimeoutMinutes");
+  }
 
   const validation = config.validation;
   const validValidation =

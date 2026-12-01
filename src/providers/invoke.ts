@@ -19,6 +19,8 @@ export class AgentError extends Error {
   readonly permissionDenials: PermissionDenial[];
   /** The operator stopped the session to move to the next profile (footer key e). */
   readonly operatorEscalation: boolean;
+  /** The runner stopped the session after idleTimeoutMinutes without output. */
+  readonly idle: boolean;
 
   constructor(
     message: string,
@@ -29,9 +31,11 @@ export class AgentError extends Error {
       until?: number | null;
       permissionDenials?: PermissionDenial[];
       operatorEscalation?: boolean;
+      idle?: boolean;
     },
   ) {
     super(message);
+    this.idle = details.idle ?? false;
     this.permissionDenials = details.permissionDenials ?? [];
     this.operatorEscalation = details.operatorEscalation ?? false;
     this.usage = details.usage;
@@ -57,6 +61,8 @@ export interface InvokeRequest {
   logFile: string;
   stderrFile: string;
   timeoutMs: number;
+  idleTimeoutMs?: number;
+  isBusy?: () => boolean;
   resumeId?: string | undefined;
   addDirs?: string[];
   extraAllowedTools?: string[];
@@ -106,6 +112,8 @@ export async function invoke(request: InvokeRequest): Promise<InvokeResult> {
     logFile,
     stderrFile,
     timeoutMs: request.timeoutMs,
+    ...(request.idleTimeoutMs ? { idleTimeoutMs: request.idleTimeoutMs } : {}),
+    ...(request.isBusy ? { isBusy: request.isBusy } : {}),
     ...(request.onStep ? { onStep: request.onStep } : {}),
     ...(request.onEvent ? { onEvent: request.onEvent } : {}),
     escalatable: kind === "implement",
@@ -134,6 +142,15 @@ export async function invoke(request: InvokeRequest): Promise<InvokeResult> {
       sessionId,
       permissionDenials,
       operatorEscalation: true,
+    });
+  }
+
+  if (outcome.error?.code === "EIDLE") {
+    throw new AgentError(`${provider} produced no output for ${Math.round((request.idleTimeoutMs ?? 0) / 60000)} min and was stopped; inspect ${logFile}`, {
+      usage,
+      sessionId,
+      permissionDenials,
+      idle: true,
     });
   }
 

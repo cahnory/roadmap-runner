@@ -77,6 +77,7 @@
   "maxPlansPerRun": 3,
   "maxAttemptsPerProfile": 2,
   "timeoutMinutes": 45,
+  "idleTimeoutMinutes": 15,
   "approvals": { "prompt": true, "timeoutSeconds": 120, "reviewers": ["claude-haiku", "sol-light"], "investigate": true },
   "validationTailLines": 150,
   "maxExcerptChars": 24000,

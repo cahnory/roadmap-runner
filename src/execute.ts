@@ -1,11 +1,11 @@
 // Executing one task: walk the escalation ladder until validation passes, then commit.
-import { runAgent } from "./agent.ts";
+import { idleTimeoutMs, runAgent } from "./agent.ts";
 import { commitMessageFor } from "./commits.ts";
 import { dirtyFiles, git, headCommit } from "./git.ts";
 import { notify } from "./notify.ts";
 import { escalationLadder, withheldLastResorts } from "./profiles.ts";
 import { project } from "./project.ts";
-import { fixPrompt, implementPayload } from "./prompts.ts";
+import { fixPrompt, idlePrompt, implementPayload } from "./prompts.ts";
 import { AgentError, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable, QuotaExhausted } from "./quotas.ts";
 import { saveQueue } from "./queue.ts";
@@ -59,14 +59,33 @@ async function implementSession(task: Task, queue: Queue, profile: string, resum
       saveQueue(queue);
     },
   };
-  if (task.pendingFix && task.session?.profile === profile && task.session.id) {
+  // A session stopped for silence is resumed once, told why; a second silence interrupts the task.
+  const resumeIfIdle = async (start: () => Promise<InvokeResult>): Promise<InvokeResult> => {
     try {
-      return await runAgent("implement", profile, null, {
+      return await start();
+    } catch (error) {
+      if (!(error instanceof AgentError && error.idle && error.sessionId)) throw error;
+      assertSafe(task);
+      const minutes = Math.round(idleTimeoutMs(project().config) / 60000);
+      warn(`${task.id}: no output for ${minutes} min; resuming the session once with a warning`);
+      return runAgent("implement", profile, null, {
         taskId: task.id,
-        resumeId: task.session.id,
-        followUp: fixPrompt(task.pendingFix),
+        resumeId: error.sessionId,
+        followUp: idlePrompt(minutes),
         ...permissions,
       });
+    }
+  };
+  const fix = task.pendingFix;
+  const previous = task.session;
+  if (fix && previous?.profile === profile && previous.id) {
+    try {
+      return await resumeIfIdle(() => runAgent("implement", profile, null, {
+        taskId: task.id,
+        resumeId: previous.id,
+        followUp: fixPrompt(fix),
+        ...permissions,
+      }));
     } catch (error) {
       if (isUnavailableError(error)) throw error;
       assertSafe(task);
@@ -74,7 +93,7 @@ async function implementSession(task: Task, queue: Queue, profile: string, resum
     }
   }
   const resuming = resume || dirtyFiles() !== "";
-  return runAgent("implement", profile, implementPayload(task, resuming), { taskId: task.id, ...permissions });
+  return resumeIfIdle(() => runAgent("implement", profile, implementPayload(task, resuming), { taskId: task.id, ...permissions }));
 }
 
 /** Keeps the last session's refusals on the task, for roadmap resume to offer them. */

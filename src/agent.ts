@@ -13,7 +13,7 @@ import { buildPrompt, schemaFor } from "./prompts.ts";
 import { claudeAllowedTools, providerOf } from "./providers/argv.ts";
 import { AgentError, invoke, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable, QuotaExhausted } from "./quotas.ts";
-import type { AgentKind } from "./types.ts";
+import type { AgentKind, Config } from "./types.ts";
 import { logUsage } from "./usage.ts";
 import { costLabel, dim, duration, flagChip, profileChip, sessionView, warn, type SessionView } from "./view.ts";
 
@@ -34,6 +34,12 @@ export interface AgentOptions {
   /** Defaults to timeoutMinutes. */
   timeoutMs?: number;
 }
+
+/** Default idleTimeoutMinutes: above the Bash tool's 10-minute ceiling, so only a stuck session trips it. */
+const DEFAULT_IDLE_MINUTES = 15;
+
+/** Silence after which a session is stopped, in ms (0: never). */
+export const idleTimeoutMs = (config: Config): number => (config.idleTimeoutMinutes ?? DEFAULT_IDLE_MINUTES) * 60000;
 
 export async function runAgent(
   kind: AgentKind,
@@ -113,6 +119,9 @@ export async function runAgent(
       logFile,
       stderrFile: path.join(stateDir, stamp + ".stderr"),
       timeoutMs: options.timeoutMs ?? config.timeoutMinutes * 60000,
+      // Reviews and investigations are short and bounded by their own timeout.
+      ...(kind === "implement" || kind === "plan" ? { idleTimeoutMs: idleTimeoutMs(config) } : {}),
+      ...(approvals ? { isBusy: () => approvals!.busy() } : {}),
       resumeId: options.resumeId,
       extraAllowedTools,
       approvalArgv: approvals?.argv ?? [],
@@ -149,7 +158,9 @@ export async function runAgent(
         ? "unavailable"
         : error instanceof AgentError && error.operatorEscalation
           ? "escalate"
-          : "error",
+          : error instanceof AgentError && error.idle
+            ? "idle"
+            : "error",
     });
     throw error;
   } finally {

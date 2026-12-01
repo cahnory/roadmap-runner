@@ -63,6 +63,8 @@ export interface Config {
   maxPlansPerRun?: number;
   maxAttemptsPerProfile: number;
   timeoutMinutes: number;
+  /** Stop an agent session that emits nothing for this long (default 15; 0 disables). An implementation session is then resumed once. */
+  idleTimeoutMinutes?: number;
   validationTailLines?: number;
   validationTailChars?: number;
   maxExcerptChars?: number;

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parseJsonLines } from "./json.ts";
+import { PROJECTS_DIR } from "./paths.ts";
 import { project } from "./project.ts";
 import type { UsageRecord } from "./types.ts";
 
@@ -104,12 +105,17 @@ function addUsage(totals: Totals, record: UsageRecord): void {
   totals.cost += record.usage?.costUsd ?? 0;
 }
 
-export function printStats(): void {
-  if (!fs.existsSync(usageFile())) {
-    console.log("No usage recorded yet for", project().name);
+/** Stats of the given projects (closed ones included), read straight from their usage.jsonl. */
+export function printStats(names: string[]): void {
+  const records = names.flatMap((name) => {
+    const file = path.join(PROJECTS_DIR, name, "state", "usage.jsonl");
+    return fs.existsSync(file) ? parseJsonLines<UsageRecord>(fs.readFileSync(file, "utf8")) : [];
+  });
+  if (!records.length) {
+    console.log("No usage recorded yet for", names.join(", ") || "any project");
     return;
   }
-  const records = parseJsonLines<UsageRecord>(fs.readFileSync(usageFile(), "utf8"));
+  if (names.length > 1) console.log("Projects:", names.join(", "));
   printByProfile(records);
   printTotals(records);
   printMostExpensiveTasks(records);
