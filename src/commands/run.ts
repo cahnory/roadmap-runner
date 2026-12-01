@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { completeTask } from "../execute.ts";
-import { dirtyFiles, git, stagedFiles } from "../git.ts";
+import { dirtyFiles, git, stagedFiles, stashPush } from "../git.ts";
 import { writeJsonAtomic } from "../json.ts";
 import { REPO_ROOT } from "../paths.ts";
 import { planPayload, planTasks, runTask, warnUnresolvedRefs } from "../planning.ts";
@@ -104,9 +104,7 @@ async function recover(mode: RecoveryMode, task: Task | undefined, queue: Queue)
     // Stash unfinished work as a backup, then restart the task from scratch.
     if (dirtyFiles()) {
       await confirmOrStop(`Stash the work in progress of ${task.id} and restart it from scratch?`);
-      git("stash", "push", "-u", "-m", `roadmap backup: ${task.id}`);
-      if (dirtyFiles()) throw Error("Project changes remain after stash");
-      info(`Backup stash: ${git("rev-parse", "refs/stash")}`);
+      info(`Backup stash: ${stashPush(`roadmap backup: ${task.id}`)}`);
     }
     const granted = await askPermissions(task);
     task.status = "pending";

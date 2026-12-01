@@ -2,7 +2,7 @@
 import { runAgent, runOnFirstAvailableSession } from "./agent.ts";
 import { plannerProfiles } from "./config.ts";
 import { executeTask } from "./execute.ts";
-import { dirtyFiles, git, stagedFiles } from "./git.ts";
+import { dirtyFiles, stagedFiles, stashPush, stashRestore } from "./git.ts";
 import { plannableProfiles, profileConfig, providerOfProfile, tierOf } from "./profiles.ts";
 import { project } from "./project.ts";
 import { isUnavailableError } from "./providers/invoke.ts";
@@ -166,14 +166,12 @@ async function rescopeTask(task: Task, queue: Queue, findings: string): Promise<
   // Late rescope (found after editing): set the work aside while the planner looks at a clean tree.
   let stash: string | undefined;
   if (dirtyFiles()) {
-    git("stash", "push", "-u", "-m", `roadmap rescope: ${task.id}`);
-    if (dirtyFiles()) throw Error("Project changes remain after stash; inspect the worktree and git stash list.");
-    stash = git("rev-parse", "refs/stash");
+    stash = stashPush(`roadmap rescope: ${task.id}`);
     detail(`work in progress stashed: ${stash.slice(0, 10)}`);
   }
   const restore = () => {
     if (!stash) return;
-    git("stash", "pop", "--index");
+    stashRestore(stash);
     detail("work in progress restored to the worktree");
   };
 

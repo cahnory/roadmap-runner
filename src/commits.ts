@@ -11,7 +11,9 @@ const DEFAULT_CONVENTION =
   "use roadmap only when nothing but roadmap files changed. <Summary> starts with a capitalized imperative " +
   "verb (Add, Fix, Measure, Document...), describes the change rather than the task, has no task ID and no trailing period.";
 
-const DEFAULT_PATTERN = "^[a-z][a-z0-9./-]*: [A-Z][^:]*$";
+// One scope prefix: a colon in the summary is allowed (node:test, http://, 10:30) unless it starts a
+// second prefix ("core: Sqlite: Add").
+const DEFAULT_PATTERN = "^[a-z][a-z0-9./-]*: [A-Z](?:[^:]|:(?!\\s))*$";
 
 /** Words a truncated subject must not end with. */
 const DANGLING_END = /(?:[,;:]|\s(?:and|or|with|of|the|a|an|for|to|in|on|by))$/i;
