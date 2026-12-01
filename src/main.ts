@@ -20,7 +20,7 @@ import { printStatus, watch } from "./monitor.ts";
 import { notify } from "./notify.ts";
 import { setOptions } from "./options.ts";
 import { LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
-import { loadedProject, loadProject } from "./project.ts";
+import { globalConfig, loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { copyRoadmapsIn } from "./roadmap-files.ts";
 import { activeProjectName, createProject } from "./projects.ts";
@@ -277,10 +277,16 @@ const init_ = Command.make(
       Argument.variadic(),
     ),
     project: Flag.String("project").pipe(Flag.withDescription("Name of the first project."), Flag.withDefault("main")),
+    worktree: Flag.Boolean("worktree").pipe(
+      Flag.withDescription(
+        "Work in a separate worktree and branch per project, and make it this repository's default (worktreeByDefault). --no-worktree keeps the first project in this checkout.",
+      ),
+      Flag.withDefault(undefined),
+    ),
   },
-  ({ roadmaps, project: name }) =>
+  ({ roadmaps, project: name, worktree }) =>
     action(() => {
-      const result = init(name, [...roadmaps]);
+      const result = init(name, [...roadmaps], worktree);
       for (const note of result.notes) log.info(note);
       if (result.createdConfig) {
         log.success(`Created ${result.configFile}`);
@@ -301,6 +307,15 @@ const init_ = Command.make(
             ? `Created project ${result.project}`
             : `Created project ${result.project} (${active} stays active; switch with: roadmap project switch ${result.project})`,
         );
+        if (wantsWorktree(worktree)) {
+          createProjectWorktree(result.project, undefined);
+          // A new roadmap is neither tracked nor ignored yet, so it cannot reach the worktree.
+          if (result.starterRoadmaps.length) {
+            log.warn(
+              `The project works in its own worktree: commit ${result.starterRoadmaps.join(", ")}, or ignore it (for example in .git/info/exclude), before running.`,
+            );
+          }
+        }
       }
       const next = result.starterRoadmaps.length
         ? [
@@ -323,6 +338,15 @@ const roadmaps = Argument.String("roadmap").pipe(
   Argument.withDescription("Roadmap files, relative to the repository root (default ROADMAP.md)."),
   Argument.variadic(),
 );
+const worktreeFlag = Flag.Boolean("worktree").pipe(
+  Flag.withDescription(
+    "Give the project its own Git worktree and branch (see roadmap project worktree); --no-worktree keeps it in this checkout. Default: worktreeByDefault in config.json.",
+  ),
+  Flag.withDefault(undefined),
+);
+/** The --worktree / --no-worktree choice, else the repository's worktreeByDefault. */
+const wantsWorktree = (flag: boolean | undefined): boolean => flag ?? globalConfig().worktreeByDefault ?? false;
+
 const projectOrActive = (name: string | undefined): string => {
   const resolved = name ?? activeProjectName();
   if (!resolved) throw Error("No active project; name one.");
@@ -349,24 +373,21 @@ const project = Command.make("project").pipe(
           Flag.withDescription("Make it the active project even if another one is active (needs the lock and a clean worktree)."),
           Flag.withDefault(false),
         ),
-        worktree: Flag.Boolean("worktree").pipe(
-          Flag.withDescription("Give the project its own Git worktree and branch (see roadmap project worktree)."),
-          Flag.withDefault(false),
-        ),
+        worktree: worktreeFlag,
       },
       ({ name, roadmaps, activate, worktree }) =>
         activate || !activeProjectName()
           ? action(() =>
               withLock(async () => {
                 await runProjectCommand("new", [name, ...roadmaps]);
-                if (worktree) createProjectWorktree(name, undefined);
+                if (wantsWorktree(worktree)) createProjectWorktree(name, undefined);
               }),
             )
           : // Creating a project that is not activated touches only projects/<name>: no lock, safe during a run.
             action(() => {
               createProject(name, null, [...roadmaps]);
               log.info(`Created project ${name} (not active; activate with: roadmap project switch ${name})`);
-              if (worktree) createProjectWorktree(name, undefined);
+              if (wantsWorktree(worktree)) createProjectWorktree(name, undefined);
             }),
     ).pipe(
       Command.withDescription(

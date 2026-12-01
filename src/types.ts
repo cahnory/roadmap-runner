@@ -82,6 +82,8 @@ export interface Config {
   commitScope?: string;
   /** The project's own Git worktree, set by `roadmap project worktree`: agents work and commit there. */
   worktree?: ProjectWorktree;
+  /** New projects get their own worktree unless created with --no-worktree. */
+  worktreeByDefault?: boolean;
   /** Commands run in a new worktree before its first task; default: the package manager's locked install. */
   worktreeSetup?: string[][];
   /**

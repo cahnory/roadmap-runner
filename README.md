@@ -128,6 +128,8 @@ roadmap project worktree          # for the active project
 roadmap project new api ROADMAP.api.md --worktree
 ```
 
+To make it the default for every new project in the repository, set `"worktreeByDefault": true` in `.roadmap-runner/config.json` (or start with `roadmap init --worktree`); `roadmap project new <name> --no-worktree` then keeps a project in your checkout.
+
 The project then works in `<your-repo>.worktrees/<project>` on the branch `roadmap/<project>`. Its dependencies are installed there first (your package manager's locked install, or the commands in `worktreeSetup`).
 
 - **Deliver** the work when you choose: push `roadmap/<project>` and open a pull request, or merge it yourself. The runner never pushes.

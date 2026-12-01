@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.0
+
+- `worktreeByDefault` in `config.json` gives every new project its own worktree; `roadmap project new --no-worktree` opts one out. `roadmap init --worktree` turns it on and gives the first project its worktree.
+
 ## 3.4.0
 
 - A roadmap that Git ignores stays in your checkout when its project works in a worktree: the runner copies it in for each agent session and copies the agent's updates back. If you edited it meanwhile, yours is kept and the agent's version is saved beside it (`ROADMAP.from-<project>.md`).

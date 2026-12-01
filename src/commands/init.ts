@@ -99,7 +99,7 @@ function excludeDataDir(notes: string[]): void {
  * kept, a missing roadmap is created from the starter template, an existing project is left alone.
  * Only a repository without Git is refused, since the runner commits.
  */
-export function init(projectName: string, roadmaps: string[]): InitResult {
+export function init(projectName: string, roadmaps: string[], worktree?: boolean): InitResult {
   try {
     git("rev-parse", "--git-dir");
   } catch {
@@ -116,6 +116,10 @@ export function init(projectName: string, roadmaps: string[]): InitResult {
       notes.push(`Validation: ${validation.join(" ")} must pass before each commit.`);
     } else {
       notes.push('No check or test script found: set "validation" in config.json to the command that checks your code.');
+    }
+    if (worktree) {
+      config = { ...config, worktreeByDefault: true };
+      notes.push("Each project works in its own worktree and branch by default (worktreeByDefault).");
     }
     writeJsonAtomic(configFile, config);
   } else {
