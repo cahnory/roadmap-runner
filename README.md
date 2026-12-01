@@ -38,7 +38,7 @@ This installs the `roadmap` command.
 roadmap init
 ```
 
-This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It detects your validation command (your `check` or `test` script) and the agent CLIs you have installed, and creates a first project for `ROADMAP.md`. For another roadmap file, run `roadmap init docs/ROADMAP.api.md --project api`. You can run `init` again at any time: it only adds what is missing.
+This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It detects your validation command (your `check` or `test` script) and the agent CLIs you have installed, and creates a first project for `ROADMAP.md`. For another roadmap file, run `roadmap init docs/ROADMAP.api.md --project api`. It also asks whether each project should [work on a separate branch](#working-on-a-separate-branch); answer in advance with `--worktree` or `--no-worktree`. You can run `init` again at any time: it only adds what is missing.
 
 **2. Write your roadmap.** If the file did not exist, `init` created it from a starter template. Clear headings, milestones and acceptance criteria give the best plans: the agents receive the sections a task refers to, not the whole file. The [`prepare-roadmap` skill](#agent-skills) helps you write or clean it up.
 

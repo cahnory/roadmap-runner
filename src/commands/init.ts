@@ -99,12 +99,17 @@ function excludeDataDir(notes: string[]): void {
  * kept, a missing roadmap is created from the starter template, an existing project is left alone.
  * Only a repository without Git is refused, since the runner commits.
  */
-export function init(projectName: string, roadmaps: string[], worktree?: boolean): InitResult {
+/** The runner commits each task, so it needs a Git repository. */
+export function assertGitRepository(): void {
   try {
     git("rev-parse", "--git-dir");
   } catch {
     throw Error("roadmap init needs a Git repository: the runner commits each task. Run `git init` first.");
   }
+}
+
+export function init(projectName: string, roadmaps: string[], worktree?: boolean): InitResult {
+  assertGitRepository();
   const notes: string[] = [];
   const configFile = path.join(DATA_DIR, "config.json");
   const createdConfig = !fs.existsSync(configFile);
@@ -117,10 +122,8 @@ export function init(projectName: string, roadmaps: string[], worktree?: boolean
     } else {
       notes.push('No check or test script found: set "validation" in config.json to the command that checks your code.');
     }
-    if (worktree) {
-      config = { ...config, worktreeByDefault: true };
-      notes.push("Each project works in its own worktree and branch by default (worktreeByDefault).");
-    }
+    if (worktree !== undefined) config = { ...config, worktreeByDefault: worktree };
+    if (worktree) notes.push("Each project works in its own worktree and branch by default (worktreeByDefault).");
     writeJsonAtomic(configFile, config);
   } else {
     notes.push("config.json already exists: kept as it is.");

@@ -1,6 +1,10 @@
 # Changelog
 
-## 3.5.0
+## 3.6.0
+
+- `roadmap init` asks whether projects should work in their own worktree, unless `--worktree`/`--no-worktree` is given or `config.json` already decides. Outside a terminal it reads a `y`/`n` line from stdin, and no answer means no.
+
+## 3.5.0 (not published to npm; included in 3.6.0)
 
 - `worktreeByDefault` in `config.json` gives every new project its own worktree; `roadmap project new --no-worktree` opts one out. `roadmap init --worktree` turns it on and gives the first project its worktree.
 

@@ -1,5 +1,7 @@
 // Interactive prompts (clack). Every prompt has a non-interactive fallback: the caller decides what
 // to do when the terminal is not interactive (CI, pipes, the runner started from a script).
+import { createInterface } from "node:readline";
+
 import { confirm, isCancel, isCI, multiselect, select, text } from "@clack/prompts";
 
 import { withInput } from "./input.ts";
@@ -29,6 +31,27 @@ export async function askOptionalText(message: string, placeholder?: string): Pr
 
 export async function askConfirm(message: string): Promise<boolean> {
   return answered<boolean>(await withInput(() => confirm({ message, initialValue: false })));
+}
+
+/**
+ * A yes/no question that never blocks a script: a clack prompt in an interactive terminal; elsewhere a
+ * plain "[y/N]" line read from stdin, where an empty answer or the end of input keeps the default.
+ */
+export async function askYesNo(message: string, initialValue = false): Promise<boolean> {
+  if (interactive()) return answered<boolean>(await withInput(() => confirm({ message, initialValue })));
+  const reader = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    process.stderr.write(`${message} [${initialValue ? "Y/n" : "y/N"}] `);
+    const line = await reader[Symbol.asyncIterator]().next();
+    if (line.done) {
+      process.stderr.write("\n");
+      return initialValue;
+    }
+    const value = String(line.value).trim();
+    return value ? /^(y|yes)$/i.test(value) : initialValue;
+  } finally {
+    reader.close();
+  }
 }
 
 export async function askSelect<T extends string>(

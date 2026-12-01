@@ -8,7 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Result } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { init } from "./commands/init.ts";
+import { assertGitRepository, init } from "./commands/init.ts";
 import { doctor, dryRun } from "./commands/inspect.ts";
 import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
 import { createProjectWorktree, syncProjectWorktree } from "./worktrees.ts";
@@ -19,7 +19,7 @@ import { readJson } from "./json.ts";
 import { printStatus, watch } from "./monitor.ts";
 import { notify } from "./notify.ts";
 import { setOptions } from "./options.ts";
-import { LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
+import { DATA_DIR, LOCK_DIR, PACKAGE_DIR, WORK_ROOT } from "./paths.ts";
 import { globalConfig, loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { copyRoadmapsIn } from "./roadmap-files.ts";
@@ -27,6 +27,7 @@ import { activeProjectName, createProject } from "./projects.ts";
 import { printReport, recordRunEnd } from "./report.ts";
 import type { Queue } from "./types.ts";
 import { printStats } from "./usage.ts";
+import { askYesNo } from "./ui.ts";
 import { runEnd } from "./view.ts";
 
 /** Runs `body` while holding the global lock (a directory, created atomically). */
@@ -279,14 +280,16 @@ const init_ = Command.make(
     project: Flag.String("project").pipe(Flag.withDescription("Name of the first project."), Flag.withDefault("main")),
     worktree: Flag.Boolean("worktree").pipe(
       Flag.withDescription(
-        "Work in a separate worktree and branch per project, and make it this repository's default (worktreeByDefault). --no-worktree keeps the first project in this checkout.",
+        "Work in a separate worktree and branch per project, as this repository's default (worktreeByDefault); --no-worktree works in this checkout. Asked when omitted and not set in config.json yet.",
       ),
       Flag.withDefault(undefined),
     ),
   },
   ({ roadmaps, project: name, worktree }) =>
-    action(() => {
-      const result = init(name, [...roadmaps], worktree);
+    action(async () => {
+      assertGitRepository();
+      const choice = await worktreeChoice(worktree);
+      const result = init(name, [...roadmaps], choice);
       for (const note of result.notes) log.info(note);
       if (result.createdConfig) {
         log.success(`Created ${result.configFile}`);
@@ -307,7 +310,7 @@ const init_ = Command.make(
             ? `Created project ${result.project}`
             : `Created project ${result.project} (${active} stays active; switch with: roadmap project switch ${result.project})`,
         );
-        if (wantsWorktree(worktree)) {
+        if (choice ?? wantsWorktree(undefined)) {
           createProjectWorktree(result.project, undefined);
           // A new roadmap is neither tracked nor ignored yet, so it cannot reach the worktree.
           if (result.starterRoadmaps.length) {
@@ -344,6 +347,30 @@ const worktreeFlag = Flag.Boolean("worktree").pipe(
   ),
   Flag.withDefault(undefined),
 );
+/**
+ * Whether `roadmap init` sets the repository up with worktrees: the flag, else what config.json already
+ * says (shown, not asked), else the user's answer.
+ */
+async function worktreeChoice(flag: boolean | undefined): Promise<boolean | undefined> {
+  if (flag !== undefined) {
+    log.step(`Worktrees: ${flag ? "yes" : "no"} (set by --${flag ? "" : "no-"}worktree)`);
+    return flag;
+  }
+  if (fs.existsSync(path.join(DATA_DIR, "config.json"))) {
+    const current = globalConfig().worktreeByDefault ?? false;
+    log.step(`Worktrees: ${current ? "yes" : "no"} (already set in config.json, worktreeByDefault)`);
+    return undefined;
+  }
+  log.message(
+    [
+      "The runner can work in a separate Git worktree and branch for each project (<repo>.worktrees/<project>),",
+      "so this checkout stays free for you and you deliver its work by merging the branch or opening a pull request.",
+      "Without it, the runner commits on the branch checked out here.",
+    ].join("\n"),
+  );
+  return askYesNo("Work in a separate worktree and branch for each project?", false);
+}
+
 /** The --worktree / --no-worktree choice, else the repository's worktreeByDefault. */
 const wantsWorktree = (flag: boolean | undefined): boolean => flag ?? globalConfig().worktreeByDefault ?? false;
 
