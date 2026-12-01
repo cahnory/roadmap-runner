@@ -18,7 +18,7 @@ import { readJson } from "./json.ts";
 import { printStatus, watch } from "./monitor.ts";
 import { notify } from "./notify.ts";
 import { setOptions } from "./options.ts";
-import { DATA_DIR, DATA_DIR_NAME, LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
+import { LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
 import { loadedProject, loadProject } from "./project.ts";
 import { relaunch, reloadReady, requestReload } from "./reload.ts";
 import { activeProjectName, createProject } from "./projects.ts";
@@ -270,37 +270,46 @@ const init_ = Command.make(
   "init",
   {
     roadmaps: Argument.String("roadmap").pipe(
-      Argument.withDescription("Roadmap files of the first project, relative to the repository root (default: ROADMAP.md when it exists)."),
+      Argument.withDescription("Roadmap files of the first project, relative to the repository root (default: ROADMAP.md). Missing files are created from a starter template."),
       Argument.variadic(),
     ),
     project: Flag.String("project").pipe(Flag.withDescription("Name of the first project."), Flag.withDefault("main")),
   },
   ({ roadmaps, project: name }) =>
     action(() => {
-      const { notes, project: created } = init(name, [...roadmaps]);
-      for (const note of notes) log.info(note);
-      const configFile = path.join(DATA_DIR, "config.json");
-      log.success(`Created ${configFile}`);
-      log.message(
-        [
-          "Open it to adjust the runner to this repository:",
-          "  validation       the commands that must pass before each commit",
-          "  profiles         the models the runner may use, cheapest first",
-          "  plannerProfiles  the models that plan tasks",
-          "  maxTasksPerRun   how many tasks one run may do",
-        ].join("\n"),
-      );
-      const next = created
-        ? [`Project ${created} is ready. Then:`, "  roadmap doctor   check the setup", "  roadmap dry      preview the plan", "  roadmap run"]
-        : [
-            "No project yet. Write a roadmap, then create a project for it:",
-            "  roadmap project new main ROADMAP.md",
-            "  roadmap doctor",
-          ];
+      const result = init(name, [...roadmaps]);
+      for (const note of result.notes) log.info(note);
+      if (result.createdConfig) {
+        log.success(`Created ${result.configFile}`);
+        log.message(
+          [
+            "Open it to adjust the runner to this repository:",
+            "  validation       the commands that must pass before each commit",
+            "  profiles         the models the runner may use, cheapest first",
+            "  plannerProfiles  the models that plan tasks",
+            "  maxTasksPerRun   how many tasks one run may do",
+          ].join("\n"),
+        );
+      }
+      if (result.project) {
+        const active = activeProjectName();
+        log.success(
+          active === result.project
+            ? `Created project ${result.project}`
+            : `Created project ${result.project} (${active} stays active; switch with: roadmap project switch ${result.project})`,
+        );
+      }
+      const next = result.starterRoadmaps.length
+        ? [
+            `Write your roadmap in ${result.starterRoadmaps.join(", ")} (a starter template; the prepare-roadmap agent skill can help), then:`,
+            "  roadmap dry      preview the plan",
+            "  roadmap run",
+          ]
+        : ["Then:", "  roadmap doctor   check the setup", "  roadmap dry      preview the plan", "  roadmap run"];
       log.message(next.join("\n"));
     }),
 ).pipe(
-  Command.withDescription("Set up the runner in this repository: data directory, config.json, Git exclude, and a first project."),
+  Command.withDescription("Set up the runner in this repository: data directory, config.json, Git exclude, and a first project with its roadmap. Safe to run again: it only adds what is missing."),
   Command.withExamples([{ command: "roadmap init" }, { command: "roadmap init ROADMAP.backend.md --project backend" }]),
 );
 

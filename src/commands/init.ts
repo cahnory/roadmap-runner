@@ -1,19 +1,25 @@
 // roadmap init: give the repository its data directory (.roadmap-runner), a config.json fitted to it
-// (validation command, available agent CLIs), the Git exclude line, and optionally a first project.
+// (validation command, available agent CLIs), the Git exclude line, and a first project with its roadmap.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { git } from "../git.ts";
 import { readJson, writeJsonAtomic } from "../json.ts";
-import { DATA_DIR, DATA_DIR_NAME, PACKAGE_DIR, REPO_ROOT } from "../paths.ts";
-import { activeProjectName, createProject, setActiveProject } from "../projects.ts";
+import { DATA_DIR, DATA_DIR_NAME, PACKAGE_DIR, PROJECTS_DIR, REPO_ROOT } from "../paths.ts";
+import { activeProjectName, createProject, listProjects, setActiveProject, validProjectName } from "../projects.ts";
 import { providerOf } from "../providers/argv.ts";
 import type { Config, ProviderName } from "../types.ts";
 
 export interface InitResult {
   notes: string[];
+  configFile: string;
+  /** False when config.json already existed and was kept. */
+  createdConfig: boolean;
+  /** The project created by this call, if any. */
   project: string | null;
+  /** Roadmap files created from the starter template. */
+  starterRoadmaps: string[];
 }
 
 /**
@@ -102,38 +108,54 @@ function excludeDataDir(notes: string[]): void {
   notes.push(`Added ${line} to .git/info/exclude: the runner's data stays out of commits.`);
 }
 
+/**
+ * Sets the repository up without stopping on what a new user can fix later: an existing config is
+ * kept, a missing roadmap is created from the starter template, an existing project is left alone.
+ * Only a repository without Git is refused, since the runner commits.
+ */
 export function init(projectName: string, roadmaps: string[]): InitResult {
   try {
     git("rev-parse", "--git-dir");
   } catch {
-    throw Error("Run roadmap init inside a Git repository.");
+    throw Error("roadmap init needs a Git repository: the runner commits each task. Run `git init` first.");
   }
-  const configFile = path.join(DATA_DIR, "config.json");
-  if (fs.existsSync(configFile)) throw Error(`Already initialized: ${configFile} exists.`);
-
-  // Named roadmaps must exist; without any, ROADMAP.md is used when there is one.
-  for (const roadmap of roadmaps) {
-    if (!fs.existsSync(path.join(REPO_ROOT, roadmap))) throw Error(`Missing roadmap: ${roadmap} (relative to the repository root)`);
-  }
-  if (!roadmaps.length && fs.existsSync(path.join(REPO_ROOT, "ROADMAP.md"))) roadmaps = ["ROADMAP.md"];
-
   const notes: string[] = [];
-  let config = keepAvailableProfiles(readJson<Config>(path.join(PACKAGE_DIR, "config.example.json")), notes);
-  const validation = validationCommand();
-  if (validation) {
-    config = { ...config, validation: [validation] };
-    notes.push(`Validation: ${validation.join(" ")} must pass before each commit.`);
+  const configFile = path.join(DATA_DIR, "config.json");
+  const createdConfig = !fs.existsSync(configFile);
+  if (createdConfig) {
+    let config = keepAvailableProfiles(readJson<Config>(path.join(PACKAGE_DIR, "config.example.json")), notes);
+    const validation = validationCommand();
+    if (validation) {
+      config = { ...config, validation: [validation] };
+      notes.push(`Validation: ${validation.join(" ")} must pass before each commit.`);
+    } else {
+      notes.push('No check or test script found: set "validation" in config.json to the command that checks your code.');
+    }
+    writeJsonAtomic(configFile, config);
   } else {
-    notes.push(`No check or test script found: set "validation" in ${path.relative(process.cwd(), configFile)} before running.`);
+    notes.push("config.json already exists: kept as it is.");
   }
-  writeJsonAtomic(configFile, config);
   excludeDataDir(notes);
 
+  // A repository that already has projects gets a new one only when roadmaps are named.
+  const starterRoadmaps: string[] = [];
   let project: string | null = null;
-  if (roadmaps.length) {
-    createProject(projectName, null, roadmaps);
-    if (!activeProjectName()) setActiveProject(projectName);
-    project = projectName;
+  if (roadmaps.length || !listProjects().length) {
+    if (!roadmaps.length) roadmaps = ["ROADMAP.md"];
+    if (fs.existsSync(path.join(PROJECTS_DIR, validProjectName(projectName)))) {
+      notes.push(`Project ${projectName} already exists: left as it is. Use --project <name> for another one.`);
+    } else {
+      for (const roadmap of roadmaps) {
+        const file = path.join(REPO_ROOT, roadmap);
+        if (fs.existsSync(file)) continue;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.copyFileSync(path.join(PACKAGE_DIR, "templates", "roadmap.md"), file);
+        starterRoadmaps.push(roadmap);
+      }
+      createProject(projectName, null, roadmaps);
+      if (!activeProjectName()) setActiveProject(projectName);
+      project = projectName;
+    }
   }
-  return { notes, project };
+  return { notes, configFile, createdConfig, project, starterRoadmaps };
 }

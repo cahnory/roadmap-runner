@@ -32,15 +32,15 @@ This installs the `roadmap` command.
 
 ## Getting started
 
-**1. Write a roadmap.** Any Markdown file works, `ROADMAP.md` by default. Clear headings, milestones and acceptance criteria give the best plans: the agents receive the sections a task refers to, not the whole file. The [`prepare-roadmap` skill](#agent-skills) helps you write or clean one up.
-
-**2. Set up the runner in your repository.**
+**1. Set up the runner in your repository.**
 
 ```sh
 roadmap init
 ```
 
-This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It also detects your validation command (your `check` or `test` script) and the agent CLIs you have installed. If `ROADMAP.md` exists, it also creates a first project for it; for another roadmap file, run `roadmap init ROADMAP.backend.md --project backend`. Without a roadmap, you can create the project later with `roadmap project new`.
+This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It detects your validation command (your `check` or `test` script) and the agent CLIs you have installed, and creates a first project for `ROADMAP.md`. For another roadmap file, run `roadmap init docs/ROADMAP.api.md --project api`. You can run `init` again at any time: it only adds what is missing.
+
+**2. Write your roadmap.** If the file did not exist, `init` created it from a starter template. Clear headings, milestones and acceptance criteria give the best plans: the agents receive the sections a task refers to, not the whole file. The [`prepare-roadmap` skill](#agent-skills) helps you write or clean it up.
 
 **3. Review `.roadmap-runner/config.json`.** At minimum, check:
 
