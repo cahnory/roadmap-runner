@@ -4,6 +4,10 @@
   "description": "Plans tasks from a roadmap, has a coding agent (Claude Code or Codex) implement each one with the cheapest suitable model, validates and commits it.",
   "license": "MIT",
   "author": "François Germain (Cahnory)",
+  "homepage": "https://github.com/cahnory/roadmap-runner#readme",
+  "bugs": {
+    "url": "https://github.com/cahnory/roadmap-runner/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cahnory/roadmap-runner.git"
