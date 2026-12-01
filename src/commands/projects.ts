@@ -1,0 +1,96 @@
+// roadmap project new, roadmap project import, roadmap project switch, roadmap project rename, roadmap project list, roadmap project current.
+import fs from "node:fs";
+import path from "node:path";
+
+import { dirtyFiles, headCommit, stagedFiles } from "../git.ts";
+import { readJson } from "../json.ts";
+import { DATA_DIR, PROJECTS_DIR, REPO_ROOT } from "../paths.ts";
+import {
+  activeProjectName,
+  createProject,
+  listProjects,
+  readProjectQueue,
+  setActiveProject,
+  validProjectName,
+} from "../projects.ts";
+import { isUnresolved } from "../queue.ts";
+import { askSelect, interactive } from "../ui.ts";
+import type { Queue } from "../types.ts";
+
+export type ProjectCommand = "new" | "import" | "switch" | "rename" | "list" | "current";
+
+/**
+ * All projects share HEAD and the worktree, so switching requires a clean worktree. The one exception:
+ * the first import may carry over a dirty interrupted task, if HEAD still matches its baseCommit.
+ */
+function assertCanImportDirty(sourceDir: string): void {
+  const liveQueue = path.join(sourceDir, "state", "queue.json");
+  const queue = readJson<Queue>(fs.existsSync(liveQueue) ? liveQueue : path.join(sourceDir, "queue.json"));
+  const active = queue.filter(isUnresolved);
+  if (active.length !== 1 || active[0]!.baseCommit !== headCommit()) {
+    throw Error("Dirty import requires one interrupted task with matching baseCommit");
+  }
+}
+
+export async function runProjectCommand(op: ProjectCommand, operands: string[]): Promise<void> {
+  if (op === "list") {
+    const active = activeProjectName();
+    console.table(
+      listProjects().map((name) => {
+        const queue = readProjectQueue(name);
+        return {
+          name,
+          active: name === active,
+          done: queue.filter((t) => t.status === "done").length,
+          total: queue.length,
+        };
+      }),
+    );
+    return;
+  }
+
+  if (op === "current") {
+    console.log(activeProjectName() ?? "No active project");
+    return;
+  }
+
+  // Commands that change the active project.
+  if (stagedFiles()) throw Error("Unstage changes before switching projects");
+  if (dirtyFiles()) {
+    if (op !== "import" || activeProjectName()) throw Error("Clean project worktree before switching projects");
+    assertCanImportDirty(path.resolve(REPO_ROOT, operands[1] ?? DATA_DIR));
+  }
+
+  if (op === "switch" && !operands[0]) {
+    const active = activeProjectName();
+    const choices = listProjects().map((p) => ({ value: p, label: p, ...(p === active ? { hint: "active" } : {}) }));
+    if (!choices.length) throw Error("No project yet; create one with roadmap project new");
+    if (!interactive()) throw Error("Name the project: roadmap project switch <name>");
+    operands = [await askSelect("Switch to project", choices)];
+  }
+  const name = validProjectName(operands[0]);
+
+  if (op === "new") {
+    // roadmap project new <name> [roadmap...]
+    createProject(name, null, operands.slice(1));
+  }
+
+  if (op === "import") {
+    // roadmap project import <name> [source dir] [roadmap...]
+    createProject(name, path.resolve(REPO_ROOT, operands[1] ?? DATA_DIR), operands.slice(2));
+  }
+
+  if (op === "rename") {
+    // roadmap project rename <name> <new name>
+    const destination = validProjectName(operands[1]);
+    if (listProjects().includes(destination)) throw Error("Destination exists");
+    fs.renameSync(path.join(PROJECTS_DIR, name), path.join(PROJECTS_DIR, destination));
+    if (activeProjectName() === name) setActiveProject(destination);
+    return;
+  }
+
+  // new, import and switch all end by activating the project.
+  if (!listProjects().includes(name)) throw Error("Unknown project");
+  setActiveProject(name);
+  console.log("Active project:", name);
+}

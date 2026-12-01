@@ -1,0 +1,214 @@
+// Shapes of the runner's configuration, queue and agent results.
+
+export type ProviderName = "codex" | "claude";
+
+/**
+ * `review`: automatic review of a tool use outside the allow list (approvals.reviewers);
+ * `investigate`: its second pass, with read-only file access, after a review answered ask.
+ */
+export type AgentKind = "plan" | "implement" | "review" | "investigate";
+
+export interface Profile {
+  /** Defaults to codex (backward compatible). */
+  provider?: ProviderName;
+  model: string;
+  effort?: string;
+  /** Relative cost/capability within its provider, 1 = cheapest. Defaults to config order. */
+  tier?: number;
+  description?: string;
+  /** Quota bucket shared by profiles of the same provider. */
+  quotaBucket?: string;
+  /** Claude only: passed as --max-budget-usd. */
+  maxBudgetUsd?: number;
+  /** Never offered to the planner; reached by escalation only when explicitly allowed. */
+  lastResort?: boolean;
+  /** Never offered to the planner; reached only by escalation from a lower tier. */
+  escalationOnly?: boolean;
+}
+
+export interface ProviderConfig {
+  command?: string;
+  env?: Record<string, string>;
+  extraArgs?: string[];
+  /** Claude only: implementation tools (--tools). */
+  tools?: string;
+  /** Claude only: shell allow rules (--allowedTools). */
+  allowedTools?: string[];
+}
+
+/** One tool use refused by the permission filter during the task's last session (Claude only). */
+export interface PermissionDenial {
+  tool: string;
+  /** Short description: the command, path or URL. */
+  detail: string;
+  /** Suggested allow rules that would have permitted it. */
+  rules: string[];
+}
+
+export interface RoadmapRef {
+  file: string;
+  section: string;
+}
+
+export interface Config {
+  profiles: Record<string, Profile>;
+  plannerProfiles?: string[];
+  /** Legacy single planner. */
+  planner?: string;
+  defaultProfile?: string;
+  validation: string[][];
+  maxTasksPerRun: number;
+  maxNewTasksPerPlan: number;
+  /** Planner calls allowed in one run, each when no task is runnable. Defaults to 1. */
+  maxPlansPerRun?: number;
+  maxAttemptsPerProfile: number;
+  timeoutMinutes: number;
+  validationTailLines?: number;
+  validationTailChars?: number;
+  maxExcerptChars?: number;
+  keepLogs?: number;
+  providers?: Partial<Record<ProviderName, ProviderConfig>>;
+  /** Legacy codex command. */
+  codex?: string;
+  /** wait (default true): wait for the quota reset instead of ending the run, at most maxWaitHours (default 12) per process. */
+  quotaPolicy?: { preflight?: boolean; unknownCooldownMinutes?: number; wait?: boolean; maxWaitHours?: number };
+  allowLastResort?: boolean;
+  onRescope?: "replan" | "stop";
+  maxRescopeDepth?: number;
+  roadmaps?: string[];
+  contextSections?: RoadmapRef[];
+  commitConvention?: string;
+  commitPattern?: string;
+  commitScope?: string;
+  /**
+   * Claude only, in a terminal: ask the operator when an agent needs a permission outside the allow
+   * list. Unanswered after timeoutSeconds (default 120; any key stops the countdown), it is denied.
+   */
+  approvals?: {
+    prompt?: boolean;
+    timeoutSeconds?: number;
+    /** Profiles that review a tool use before the operator is asked, in fallback order; empty or absent: no review. */
+    reviewers?: string[];
+    /** When a reviewer answers ask, check its doubt with read-only file access before asking the operator (default true). */
+    investigate?: boolean;
+  };
+  sounds?: false | { step?: string; run?: string };
+  /** App focused when a notification is clicked (bundle id; default: the app running the runner), or false. Needs terminal-notifier. */
+  notificationApp?: string | false;
+  notifications?: boolean;
+}
+
+export type TaskStatus = "pending" | "running" | "interrupted" | "blocked" | "done" | "replaced";
+
+export const TASK_STATUSES: readonly TaskStatus[] = [
+  "pending",
+  "done",
+  "running",
+  "interrupted",
+  "blocked",
+  "replaced",
+];
+
+export interface ValidationFailure {
+  command: string;
+  tail: string;
+  log: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  instructions: string;
+  dependsOn: string[];
+  status: TaskStatus;
+  /** Preferred profiles, one per provider, in preference order. */
+  profiles?: string[];
+  /** Legacy single profile. */
+  profile?: string;
+  acceptance?: string[];
+  files?: string[];
+  roadmapRefs?: RoadmapRef[];
+
+  // Execution bookkeeping
+  baseCommit?: string;
+  attempts?: Record<string, number>;
+  activeProfile?: string;
+  attemptIndex?: number;
+  findings?: string;
+  session?: { profile: string; id: string };
+  pendingFix?: ValidationFailure;
+  interruption?: string;
+  commitMessage?: string;
+  commit?: string;
+
+  // Rescoping
+  /** Human decision for the next attempt (roadmap resume/retry --note); cleared on completion. */
+  operatorNote?: string;
+  /** Stash holding the work in progress when a rescoped task was replaced. */
+  rescopeStash?: string;
+  rescopeDepth?: number;
+  replacedBy?: string[];
+
+  // Permissions
+  /** Allow rules granted by the operator for this task (Claude only), added to --allowedTools. */
+  extraAllowedTools?: string[];
+  /** Refusals in the last session, offered for approval by roadmap resume. */
+  permissionDenials?: PermissionDenial[];
+}
+
+export type Queue = Task[];
+
+/** Token usage normalized across providers: `input` includes cached reads and cache writes. */
+export interface Usage {
+  input: number;
+  cached: number;
+  cacheWrite: number;
+  output: number;
+  reasoning?: number;
+  turns?: number;
+  costUsd?: number;
+  /** True when the session ended without a final result (timeout, crash, Ctrl-C): summed from per-response usage, cost estimated. */
+  partial?: boolean;
+}
+
+export interface PlannedTask {
+  id: string;
+  title: string;
+  profiles: string[];
+  dependsOn: string[];
+  instructions: string;
+  acceptance: string[];
+  files: string[];
+  roadmapRefs: RoadmapRef[];
+}
+
+export interface PlanResult {
+  tasks: PlannedTask[];
+  reason: string;
+}
+
+export type ImplementStatus = "done" | "escalate" | "rescope" | "blocked";
+
+export interface ImplementResult {
+  status: ImplementStatus;
+  summary: string;
+  commitMessage?: string;
+}
+
+/** One line of state/usage.jsonl. */
+export interface UsageRecord {
+  ts: string;
+  project: string;
+  kind: AgentKind | "validation";
+  profile?: string;
+  provider?: ProviderName;
+  model?: string;
+  effort?: string | undefined;
+  task?: string | undefined;
+  resumed?: boolean;
+  durationMs?: number;
+  usage?: Usage | null | undefined;
+  outcome: string;
+}
+
+export type Quotas = Record<string, { until: number; reason: string }>;

@@ -1,0 +1,105 @@
+{
+  "profiles": {
+    "sol-light": {
+      "model": "gpt-6.2-sol",
+      "effort": "low",
+      "tier": 1,
+      "description": "Mechanical changes, documentation and straightforward tests"
+    },
+    "sol-medium": {
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "tier": 2,
+      "description": "Default implementation, localized engineering and well-understood bug fixes"
+    },
+    "sol-high": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "tier": 3,
+      "description": "Complex implementation, difficult debugging and refactoring within an established architecture"
+    },
+    "astra-medium": {
+      "model": "gpt-6.2-astra",
+      "effort": "medium",
+      "tier": 4,
+      "description": "Ambiguous grammar or semantics, architecture and cross-package design"
+    },
+    "claude-haiku": {
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "tier": 1,
+      "description": "Very cheap (about 1/40 of claude-sonnet per task). Prefer it for documentation, roadmap and ADR edits, mechanical refactors, renames, fixtures and straightforward tests when instructions and files are fully specified; escalation to claude-sonnet is automatic"
+    },
+    "claude-sonnet": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "tier": 2,
+      "description": "Default implementation: localized features, well-understood bug fixes, tests"
+    },
+    "claude-sonnet-high": {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "high",
+      "tier": 3,
+      "description": "Escalation step after claude-sonnet: complex implementation and difficult debugging within an established architecture",
+      "escalationOnly": true
+    },
+    "claude-opus": {
+      "provider": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "tier": 4,
+      "description": "Architecture, ambiguous semantics, cross-package design and hard type-level work"
+    },
+    "claude-fable": {
+      "provider": "claude",
+      "model": "claude-fable-5-2",
+      "effort": "high",
+      "tier": 5,
+      "description": "Most capable and most expensive. Last resort, only reached by escalation when allowLastResort or --allow-last-resort is set",
+      "lastResort": true
+    }
+  },
+  "plannerProfiles": [
+    "claude-opus",
+    "astra-medium"
+  ],
+  "validation": [
+    [
+      "pnpm",
+      "check"
+    ]
+  ],
+  "maxTasksPerRun": 10,
+  "maxNewTasksPerPlan": 8,
+  "maxPlansPerRun": 3,
+  "maxAttemptsPerProfile": 2,
+  "timeoutMinutes": 45,
+  "approvals": { "prompt": true, "timeoutSeconds": 120, "reviewers": ["claude-haiku", "sol-light"], "investigate": true },
+  "validationTailLines": 150,
+  "maxExcerptChars": 24000,
+  "keepLogs": 60,
+  "providers": {
+    "codex": {
+      "command": "codex"
+    },
+    "claude": {
+      "command": "claude"
+    }
+  },
+  "quotaPolicy": {
+    "preflight": true,
+    "unknownCooldownMinutes": 30,
+    "wait": true,
+    "maxWaitHours": 12
+  },
+  "sounds": {
+    "step": "Pop",
+    "run": "Hero"
+  },
+  "allowLastResort": false,
+  "onRescope": "replan",
+  "maxRescopeDepth": 2
+}

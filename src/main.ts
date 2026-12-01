@@ -1,0 +1,361 @@
+// Roadmap runner entry point: `roadmap <command> [options]` (`--help` lists the commands), started
+// by bin/roadmap.js.
+import fs from "node:fs";
+import path from "node:path";
+
+import { log } from "@clack/prompts";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, Result } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+
+import { doctor, dryRun } from "./commands/inspect.ts";
+import { runProjectCommand, type ProjectCommand } from "./commands/projects.ts";
+import { runRoadmap, runStartedAt, type RunMode } from "./commands/run.ts";
+import { verifyConfig } from "./config.ts";
+import { controls } from "./controls.ts";
+import { readJson } from "./json.ts";
+import { printStatus, watch } from "./monitor.ts";
+import { notify } from "./notify.ts";
+import { setOptions } from "./options.ts";
+import { LOCK_DIR, PACKAGE_DIR, REPO_ROOT } from "./paths.ts";
+import { loadedProject, loadProject } from "./project.ts";
+import { relaunch, reloadReady, requestReload } from "./reload.ts";
+import { activeProjectName, createProject } from "./projects.ts";
+import { printReport, recordRunEnd } from "./report.ts";
+import type { Queue } from "./types.ts";
+import { printStats } from "./usage.ts";
+import { runEnd } from "./view.ts";
+
+/** Runs `body` while holding the global lock (a directory, created atomically). */
+async function withLock(body: () => Promise<void>): Promise<void> {
+  fs.mkdirSync(path.dirname(LOCK_DIR), { recursive: true });
+  try {
+    fs.mkdirSync(LOCK_DIR);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw Error("Runner lock exists; verify no child is active before removing state/lock");
+    }
+    throw error;
+  }
+  try {
+    fs.writeFileSync(path.join(LOCK_DIR, "pid"), String(process.pid));
+    await body();
+  } finally {
+    fs.rmSync(LOCK_DIR, { recursive: true, force: true });
+  }
+}
+
+/** Loads the active project and checks the configuration (and the roadmaps, except for stats). */
+function openProject(checkRoadmaps = true): void {
+  const { config } = loadProject();
+  verifyConfig();
+  if (!checkRoadmaps) return;
+  for (const roadmap of config.roadmaps ?? ["ROADMAP.md"]) {
+    if (!fs.existsSync(path.join(REPO_ROOT, roadmap))) throw Error("Missing roadmap: " + roadmap);
+  }
+}
+
+/**
+ * Runs that change the queue take the lock and end with a notification and the run record. A reload
+ * requested with r (reload.ts) replaces the process with `roadmap run` once the lock is released,
+ * whenever the run ends without error: also when it reached maxTasksPerRun or ran out of tasks.
+ */
+async function queueRun(mode: RunMode): Promise<void> {
+  // Runs rely on POSIX process groups (stopping an agent with everything it started), a Unix socket
+  // for approvals, and spawning provider CLIs without a shell (they are .cmd shims on Windows).
+  if (process.platform === "win32") {
+    throw Error("Runs need a POSIX system (macOS or Linux); on Windows, run the runner inside WSL.");
+  }
+  let failure: Error | null = null;
+  let reload = false;
+  try {
+    await withLock(async () => {
+      openProject();
+      await runRoadmap(mode);
+      reload = reloadReady();
+    });
+  } catch (error) {
+    failure = error as Error;
+  }
+
+  if (reload) {
+    runEnd("Run finished · ↻ reloading code and config", false);
+    relaunch(runStartedAt ?? Date.now());
+  }
+  try {
+    if (loadedProject()) recordRunEnd(failure);
+  } catch {}
+  let progress = "";
+  let done = "";
+  try {
+    const queue = readJson<Queue>(loadedProject()!.queueFile);
+    const count = queue.filter((t) => t.status === "done").length;
+    progress = `${count}/${queue.length} tâches faites`;
+    done = ` · ${count}/${queue.length} done`;
+  } catch {}
+  // The error closes the run's rail; then it is not printed a second time.
+  const cancelled = failure && controls.reload ? " (reload cancelled: the run stopped on an error)" : "";
+  if (runEnd(failure ? failure.message + cancelled : `Run finished${done}`, failure !== null) && failure) {
+    (failure as Error & { reported?: boolean }).reported = true;
+  }
+  notify(
+    "run",
+    failure
+      ? { subtitle: "⛔ Run arrêté", message: failure.message.slice(0, 200) }
+      : { subtitle: "🏁 Run terminé", message: progress || "Terminé" },
+  );
+  if (failure) throw failure;
+}
+
+const action = (body: () => Promise<void> | void) =>
+  Effect.tryPromise({ try: async () => body(), catch: (error) => error as Error });
+
+// Options -------------------------------------------------------------------------------------
+
+const allowLastResort = Flag.Boolean("allow-last-resort").pipe(
+  Flag.withDescription("Allow last-resort profiles (lastResort: true, e.g. claude-fable) at the end of escalation."),
+  Flag.withDefault(false),
+);
+const note = Flag.String("note").pipe(
+  Flag.withDescription("Your decision for the next attempt, passed to the agent as operatorNote."),
+  Flag.withDefault(undefined),
+);
+const allow = Flag.String("allow").pipe(
+  Flag.withDescription(
+    'Allow rule granted to the unresolved task (Claude only, repeatable), e.g. --allow "Bash(curl *)". In a terminal, the last session\'s refusals are also offered.',
+  ),
+  Flag.atLeast(0),
+);
+const yes = Flag.Boolean("yes").pipe(
+  Flag.withAlias("y"),
+  Flag.withDescription("Confirm without asking (required outside a terminal)."),
+  Flag.withDefault(false),
+);
+
+const runCommand = (
+  name: RunMode,
+  description: string,
+  flags: { allowLastResort?: boolean; note?: boolean; allow?: boolean; yes?: boolean },
+) =>
+  Command.make(
+    name,
+    {
+      ...(flags.allowLastResort ? { allowLastResort } : {}),
+      ...(flags.note ? { note } : {}),
+      ...(flags.allow ? { allow } : {}),
+      ...(flags.yes ? { yes } : {}),
+    },
+    (input: { allowLastResort?: boolean; note?: string | undefined; allow?: readonly string[]; yes?: boolean }) =>
+      action(() => {
+        setOptions({
+          command: [name, ...process.argv.slice(3)].join(" "),
+          allowLastResort: input.allowLastResort ?? false,
+          note: input.note,
+          allow: [...(input.allow ?? [])],
+          yes: input.yes ?? false,
+        });
+        return queueRun(name);
+      }),
+  ).pipe(Command.withDescription(description));
+
+// Commands ------------------------------------------------------------------------------------
+
+const run = runCommand(
+  "run",
+  "Run pending tasks; when none is runnable, plan new ones from the roadmap. Stops on an unresolved task.",
+  { allowLastResort: true },
+).pipe(Command.withExamples([{ command: "roadmap run" }, { command: "roadmap run --allow-last-resort" }]));
+
+const resume = runCommand(
+  "resume",
+  "Continue the interrupted task, keeping its work and attempt counters. A blocked task is unblocked by --note or --allow (both asked for in a terminal).",
+  { allowLastResort: true, note: true, allow: true },
+).pipe(
+  Command.withExamples([
+    { command: 'roadmap resume --note "Option b: keep the ceiling, move the test to DIA-03-10"' },
+    { command: 'roadmap resume --allow "Bash(curl *)" --allow "Bash(shasum *)"' },
+  ]),
+);
+
+const retry = runCommand(
+  "retry",
+  "Restart the unresolved task from scratch; its work in progress is stashed (roadmap backup: <id>).",
+  { note: true, allow: true, yes: true },
+);
+
+const recover = runCommand(
+  "recover",
+  "You assert the unresolved task is complete: validate the worktree, then commit it.",
+  { yes: true },
+);
+
+const replan = runCommand(
+  "replan",
+  "Back up the queue and keep only done tasks; the next run plans again.",
+  {},
+);
+
+const dry = Command.make("dry", {}, () =>
+  action(() => {
+    openProject();
+    dryRun();
+  }),
+).pipe(
+  Command.withDescription("Preview without running: queue, escalation ladders and commit messages. No lock."),
+  Command.withAlias("dry-run"),
+);
+
+const doctor_ = Command.make("doctor", {}, () =>
+  action(async () => {
+    openProject();
+    await doctor();
+  }),
+).pipe(Command.withDescription("Check CLIs, profiles, quotas and roadmap context sections. No lock."));
+
+const stats = Command.make("stats", {}, () =>
+  action(() => {
+    openProject(false);
+    printStats();
+  }),
+).pipe(Command.withDescription("Tokens, cost and duration by kind, profile and task. No lock."));
+
+const status = Command.make("status", {}, () =>
+  action(() => {
+    loadProject();
+    printStatus();
+  }),
+).pipe(Command.withDescription("Queue, quota cooldowns, last steps of the latest session and the checkpoint. No lock."));
+
+const watch_ = Command.make("watch", {}, () =>
+  action(async () => {
+    loadProject();
+    printStatus();
+    await watch();
+  }),
+).pipe(Command.withDescription("Status, then follow the running session live until the runner stops. No lock."));
+
+const reload_ = Command.make(
+  "reload",
+  {
+    cancel: Flag.Boolean("cancel").pipe(Flag.withDescription("Withdraw a requested reload."), Flag.withDefault(false)),
+  },
+  ({ cancel }) =>
+    action(() => {
+      const pid = requestReload(!cancel);
+      log.info(
+        `${cancel ? "Reload withdrawn" : "Reload requested"} (runner pid ${pid}); a run or resume takes it within 2 s, like key r.`,
+      );
+    }),
+).pipe(
+  Command.withDescription(
+    "Ask the running run (or resume) to reload its code and config after the current task, like key r. No lock.",
+  ),
+);
+
+const report = Command.make(
+  "report",
+  {
+    short: Flag.Boolean("short").pipe(Flag.withDescription("Compact report."), Flag.withDefault(false)),
+  },
+  ({ short }) =>
+    action(() => {
+      setOptions({ short });
+      loadProject();
+      printReport();
+    }),
+).pipe(Command.withDescription("Report of the current or latest run. No lock."));
+
+// project <command> ----------------------------------------------------------------------------
+
+const projectName = (description: string) => Argument.String("name").pipe(Argument.withDescription(description));
+const roadmaps = Argument.String("roadmap").pipe(
+  Argument.withDescription("Roadmap files, relative to the repository root (default ROADMAP.md)."),
+  Argument.variadic(),
+);
+const projectAction = (op: ProjectCommand, operands: (string | undefined)[]) =>
+  action(() => withLock(() => runProjectCommand(op, operands.filter((o): o is string => o != null))));
+
+const project = Command.make("project").pipe(
+  Command.withDescription("Manage projects: one roadmap (or set of roadmaps) each, with its own prompts, queue and state."),
+  Command.withSubcommands([
+    Command.make("list", {}, () => projectAction("list", [])).pipe(
+      Command.withDescription("List projects with their progress."),
+    ),
+    Command.make("current", {}, () => projectAction("current", [])).pipe(
+      Command.withDescription("Print the active project."),
+    ),
+    Command.make(
+      "new",
+      {
+        name: projectName("New project name."),
+        roadmaps,
+        activate: Flag.Boolean("activate").pipe(
+          Flag.withDescription("Make it the active project even if another one is active (needs the lock and a clean worktree)."),
+          Flag.withDefault(false),
+        ),
+      },
+      ({ name, roadmaps, activate }) =>
+        activate || !activeProjectName()
+          ? projectAction("new", [name, ...roadmaps])
+          : // Creating a project that is not activated touches only projects/<name>: no lock, safe during a run.
+            action(() => {
+              createProject(name, null, [...roadmaps]);
+              log.info(`Created project ${name} (not active; activate with: roadmap project switch ${name})`);
+            }),
+    ).pipe(
+      Command.withDescription(
+        "Create a project from templates/prompts. It becomes active only when no project is active, or with --activate.",
+      ),
+      Command.withExamples([{ command: "roadmap project new vscode ROADMAP.vscode.md" }]),
+    ),
+    Command.make(
+      "import",
+      {
+        name: projectName("New project name."),
+        source: Argument.String("source").pipe(
+          Argument.withDescription("Legacy runner folder to copy (default: .roadmap-runner)."),
+          Argument.withDefault(undefined),
+        ),
+        roadmaps,
+      },
+      ({ name, source, roadmaps }) => projectAction("import", [name, source ?? ".roadmap-runner", ...roadmaps]),
+    ).pipe(Command.withDescription("Copy a legacy runner folder (prompts, queue, state) into a new project.")),
+    Command.make(
+      "switch",
+      {
+        name: projectName("Project to activate (asked for in a terminal when omitted).").pipe(
+          Argument.withDefault(undefined),
+        ),
+      },
+      ({ name }) => projectAction("switch", [name]),
+    ).pipe(Command.withDescription("Activate a project. Requires a clean worktree.")),
+    Command.make(
+      "rename",
+      { name: projectName("Current name."), to: Argument.String("new-name").pipe(Argument.withDescription("New name.")) },
+      ({ name, to }) => projectAction("rename", [name, to]),
+    ).pipe(Command.withDescription("Rename a project.")),
+  ]),
+);
+
+const roadmap = Command.make("roadmap").pipe(
+  Command.withDescription(
+    "Roadmap runner: plans tasks from a roadmap, has an agent (Claude Code or Codex) implement each one with the cheapest suitable model, validates and commits it.",
+  ),
+  Command.withSubcommands([run, resume, retry, recover, replan, reload_, status, watch_, report, dry, stats, doctor_, project]),
+);
+
+// Entry ---------------------------------------------------------------------------------------
+
+const result = await Effect.runPromise(
+  Effect.result(Command.runWith(roadmap, { version: readJson<{ version: string }>(path.join(PACKAGE_DIR, "package.json")).version })(process.argv.slice(2))).pipe(
+    Effect.provide(NodeServices.layer),
+  ),
+);
+if (Result.isFailure(result)) {
+  const error = result.failure as { message?: string; _tag?: string; reported?: boolean };
+  // Effect CLI has already printed usage errors with the help.
+  if (!error.reported && !String(error._tag ?? "").match(/^(ShowHelp|InvalidValue|MissingOption|UnrecognizedOption|MissingArgument|DuplicateOption|UnknownSubcommand)$/)) {
+    log.error(error.message ?? String(error));
+  }
+  process.exitCode = 1;
+}
