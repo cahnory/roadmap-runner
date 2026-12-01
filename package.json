@@ -21,7 +21,8 @@
     "dist",
     "schemas",
     "templates",
-    "config.example.json"
+    "config.example.json",
+    "LICENSE"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
