@@ -40,7 +40,7 @@ This installs the `roadmap` command.
 roadmap init
 ```
 
-This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It also detects your validation command (your `check` or `test` script) and the agent CLIs you have installed, and creates a first project for `ROADMAP.md`. For another roadmap file, run `roadmap init ROADMAP.backend.md --project backend`.
+This creates `.roadmap-runner/` at the root of the repository, where the runner keeps its configuration, queue and logs, and keeps that folder out of your commits. It also detects your validation command (your `check` or `test` script) and the agent CLIs you have installed. If `ROADMAP.md` exists, it also creates a first project for it; for another roadmap file, run `roadmap init ROADMAP.backend.md --project backend`. Without a roadmap, you can create the project later with `roadmap project new`.
 
 **3. Review `.roadmap-runner/config.json`.** At minimum, check:
 

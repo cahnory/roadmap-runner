@@ -279,10 +279,24 @@ const init_ = Command.make(
     action(() => {
       const { notes, project: created } = init(name, [...roadmaps]);
       for (const note of notes) log.info(note);
-      log.success(`Created ${path.relative(process.cwd(), DATA_DIR) || DATA_DIR_NAME}/config.json`);
+      const configFile = path.join(DATA_DIR, "config.json");
+      log.success(`Created ${configFile}`);
+      log.message(
+        [
+          "Open it to adjust the runner to this repository:",
+          "  validation       the commands that must pass before each commit",
+          "  profiles         the models the runner may use, cheapest first",
+          "  plannerProfiles  the models that plan tasks",
+          "  maxTasksPerRun   how many tasks one run may do",
+        ].join("\n"),
+      );
       const next = created
-        ? [`Project ${created} is ready.`, "Review config.json (models, maxTasksPerRun), then:", "  roadmap doctor", "  roadmap dry", "  roadmap run"]
-        : ["Next: write a roadmap, then create a project for it:", "  roadmap project new main ROADMAP.md", "  roadmap doctor"];
+        ? [`Project ${created} is ready. Then:`, "  roadmap doctor   check the setup", "  roadmap dry      preview the plan", "  roadmap run"]
+        : [
+            "No project yet. Write a roadmap, then create a project for it:",
+            "  roadmap project new main ROADMAP.md",
+            "  roadmap doctor",
+          ];
       log.message(next.join("\n"));
     }),
 ).pipe(
