@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Escalating during a run is now `^E` (Ctrl+E) instead of pressing `e` twice: like `^C`, the red shortcuts need Ctrl, so a stray key cannot trigger them. A plain `e` only prints a hint.
+
 ## 3.7.0
 
 - `roadmap project close [name]` closes a finished project: it checks that no task remains, that the worktree has no uncommitted changes and that the branch is merged into its base or the base's upstream (fetched first; squash merges count), then removes the worktree and the branch and deactivates the project. `--force` skips the checks; the branch's last commit is recorded in the project's config. A closed project no longer runs or activates until `roadmap project reopen <name>`; `roadmap project list` shows when it was closed.

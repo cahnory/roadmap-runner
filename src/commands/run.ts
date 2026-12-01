@@ -258,7 +258,7 @@ function registerRunKeys(mode: RunMode): void {
     key: "e",
     label: "escalate",
     kind: "danger",
-    onArm: () => emit("press e again within 3 s to stop this session and move to the next profile"),
+    onPlainKey: () => emit("escalate is ^E (Ctrl+E): it stops this session and moves the task to the next profile"),
     run: () => {
       if (!escalateNow()) emit("no implementation session is running");
     },

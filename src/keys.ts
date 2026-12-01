@@ -4,8 +4,8 @@
 // Three kinds of shortcuts:
 //   toggle  `◻ s: stop`, clack's checkbox (◼ green when on); pressing again reverts it
 //   action  `i: info`, immediate and harmless
-//   danger  `e: escalate` with a red key, immediate and irreversible: a first press arms it (blinks),
-//           a second within 3 s runs it
+//   danger  `^E: escalate` with a red key, irreversible: it needs Ctrl, like ^C, so a stray key
+//           cannot trigger it; the plain key only prints a hint
 import { stripVTControlCharacters, styleText } from "node:util";
 
 import { S_CHECKBOX_INACTIVE, S_CHECKBOX_SELECTED } from "@clack/prompts";
@@ -20,14 +20,12 @@ export interface KeyAction {
   /** Toggles: current state. */
   checked?: () => boolean;
   run: () => void;
-  /** Danger actions: told that a first press armed it (e.g. to print a hint). */
-  onArm?: () => void;
+  /** Danger actions: called when the key is pressed without Ctrl (e.g. to print a hint). */
+  onPlainKey?: () => void;
 }
 
 const actions: KeyAction[] = [];
 let footerOn = false;
-let armed: { key: string; until: number } | null = null;
-const ARM_MS = 3000;
 
 const paint = (format: Style, text: string): string => styleText(format, text);
 
@@ -38,36 +36,39 @@ export function registerKey(action: KeyAction): void {
   drawFooter();
 }
 
+/** Ctrl+letter arrives as a control byte (Ctrl+E is 0x05): the letter it stands for, else null. */
+function ctrlLetter(key: string): string | null {
+  const code = key.charCodeAt(0);
+  return key.length === 1 && code >= 1 && code <= 26 ? String.fromCharCode(code + 96) : null;
+}
+
 /** Runs the action bound to a key typed while no prompt is on screen. True when one ran. */
 export function dispatchKey(key: string): boolean {
-  const action = actions.find((a) => a.key === key.toLowerCase());
-  if (!action) return false;
-  if (action.kind === "danger" && !(armed?.key === action.key && Date.now() < armed.until)) {
-    armed = { key: action.key, until: Date.now() + ARM_MS };
-    action.onArm?.();
+  const letter = ctrlLetter(key);
+  if (letter) {
+    // Only danger actions answer to Ctrl (Tab, Enter and other control bytes stay ignored).
+    const action = actions.find((a) => a.kind === "danger" && a.key === letter);
+    if (!action) return false;
+    action.run();
     drawFooter();
-    // Disarm visibly when the window closes.
-    setTimeout(() => {
-      if (armed?.key === action.key && Date.now() >= armed.until) {
-        armed = null;
-        drawFooter();
-      }
-    }, ARM_MS + 50).unref();
     return true;
   }
-  armed = null;
+  const action = actions.find((a) => a.key === key.toLowerCase());
+  if (!action) return false;
+  if (action.kind === "danger") {
+    action.onPlainKey?.();
+    return true;
+  }
   action.run();
   drawFooter();
   return true;
 }
 
-/** `◼ s: stop` for toggles (clack's checkbox first), `i: info` for actions, red key for danger. */
+/** `◼ s: stop` for toggles (clack's checkbox first), `i: info` for actions, red `^E:` for danger. */
 function item(action: KeyAction): string {
-  const isArmed = armed?.key === action.key && Date.now() < armed.until;
-  const keyStyle: Style =
-    action.kind === "danger" ? (isArmed ? ["red", "bold", "blink"] : ["red", "bold"]) : "bold";
-  const key = paint(keyStyle, action.key + ":");
-  if (action.kind !== "toggle") return `${key} ${paint(isArmed ? ["red", "bold"] : "dim", action.label)}`;
+  const key =
+    action.kind === "danger" ? paint(["red", "bold"], `^${action.key.toUpperCase()}:`) : paint("bold", action.key + ":");
+  if (action.kind !== "toggle") return `${key} ${paint("dim", action.label)}`;
   const on = action.checked?.() ?? false;
   const box = on ? paint("green", S_CHECKBOX_SELECTED) : paint("gray", S_CHECKBOX_INACTIVE);
   return `${box} ${key} ${on ? action.label : paint("dim", action.label)}`;

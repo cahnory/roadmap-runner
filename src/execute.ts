@@ -193,7 +193,7 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
       } catch (error) {
         if (error instanceof AgentError) recordDenials(task, error.permissionDenials);
         if (error instanceof AgentError && error.operatorEscalation) {
-          // Footer key e: count the attempt and move to the next profile, keeping the work.
+          // Footer key ^E: count the attempt and move to the next profile, keeping the work.
           task.findings = `${task.findings ? task.findings + "\n" : ""}The operator stopped the ${profile} session to escalate; continue from the worktree.`;
           if (error.sessionId) task.session = { profile, id: error.sessionId };
           attempts[profile] = attemptsOf(profile) + 1;

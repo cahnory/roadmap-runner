@@ -77,7 +77,7 @@ The terminal shows each task, the agent's latest steps, and its cost. Keyboard s
 | `a` | Keep the computer awake while the runner works |
 | `d` | Show every agent step instead of the last few |
 | `i` | Show progress, elapsed time and cost |
-| `e` `e` | Give up on the current model and move the task to the next one |
+| `Ctrl-E` | Give up on the current model and move the task to the next one |
 | `Ctrl-C` | Stop now (the task can be resumed later) |
 
 You get a desktop notification when a task is committed and when the run ends.
