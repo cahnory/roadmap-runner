@@ -1,0 +1,30 @@
+---
+name: tune-runner
+description: Fit roadmap-runner's configuration to a repository, or tune it from experience. Use after `roadmap init`, when setting up the runner on a new repository, when tasks fail validation for avoidable reasons, when agents keep hitting permission refusals, when commit messages don't match the repository's convention, or when the user asks why runs cost so much (`roadmap stats`).
+---
+
+# Tune roadmap-runner for a repository
+
+The runner's configuration lives in `.roadmap-runner/config.json` (repository-wide) and `.roadmap-runner/projects/<project>/config.json` (per project; its keys replace the global ones, arrays as a whole). Change the files, then check with `roadmap doctor` and `roadmap dry`. A running run picks the changes up when the user presses `r`.
+
+## First setup
+
+1. **Validation** (`validation`: a list of commands, each a list of arguments). It must be the repository's complete check, the same as CI runs: format, lint, types and tests, not only tests. Read `package.json` scripts, the CI workflows and the contributor guidance to find it. A task is committed only if every command passes.
+2. **Commit convention**. Read `git log --format=%s -50` and set:
+   - `commitConvention`: the convention in words, as the agent should follow it;
+   - `commitPattern`: a regular expression the subject must match (the runner falls back to `<commitScope or project name>: <task title>` when it doesn't);
+   - `commitScope`: the fallback scope.
+   For Conventional Commits, for example: `^(feat|fix|refactor|perf|test|docs|build|ci|chore)(\([a-z0-9./-]+\))?!?: [a-z].*[^.]$`. Check the result with `roadmap dry`, which marks each done task's subject ✓ or ✖.
+3. **Context sections** (project `contextSections`: `[{ "file": "ROADMAP.md", "section": "Architectural invariants" }]`): roadmap sections that every task must see. Keep them short: they are sent with every task.
+4. **Models** (`profiles`, `plannerProfiles`): keep only providers the user has. Each profile's `description` is what the planner reads to pick a model, so describe what it is good for in this repository. `tier` orders models within a provider (1 = cheapest). `escalationOnly` hides a profile from the planner but keeps it in the escalation ladder; `lastResort` excludes it unless `--allow-last-resort` is passed.
+5. **Limits**: `maxTasksPerRun`, `maxPlansPerRun`, `maxNewTasksPerPlan`, `timeoutMinutes` (per agent session). Start small (a few tasks) until the user trusts the setup.
+6. **Permissions**: add the repository's own tools (build tools, generators, database CLIs) as narrow allow rules in `.roadmap-runner/projects/<project>/permissions.json` or `.roadmap-runner/permissions.json`: `{ "allowedTools": ["Bash(cargo test *)"] }`. Do not set `providers.claude.allowedTools` for this: it **replaces** the built-in list instead of adding to it. Prefer narrow rules (`Bash(curl -sL https://example.com/*)` over `Bash(curl *)`); never allow `Bash(env *)` or a shell. Optionally set `approvals.reviewers` to a cheap model so harmless requests are approved without waking the user.
+
+## Tuning from experience
+
+- `roadmap stats`: cost, tokens and duration by model and by task. Expensive tasks on a cheap model that failed and escalated mean the planner over-trusts that model: make its description more restrictive. Many escalations from the cheapest tier mean the same.
+- Repeated validation failures on the same kind of mistake: add the rule to the repository's contributor guidance (AGENTS.md, CLAUDE.md, CONTRIBUTING.md) or to the project's prompts in `.roadmap-runner/projects/<project>/prompts/`.
+- Repeated permission refusals for the same command: add a narrow rule as above.
+- Tasks blocked on decisions: improve the roadmap (the `prepare-roadmap` skill), not the configuration.
+
+Explain each change and why to the user before writing it; configuration changes affect every later task.

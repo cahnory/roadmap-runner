@@ -130,6 +130,10 @@ When a provider's quota is reached, the runner moves to the other provider or wa
 The package ships skills for your coding agent (Claude Code, Codex and others that read agent skills):
 
 - **`prepare-roadmap`**: writes, restructures or reviews a roadmap so the runner plans it well: self-contained milestones, verifiable acceptance criteria, explicit open questions.
+- **`tune-runner`**: fits the configuration to your repository (full validation command, commit convention, context sections, models, permissions), and tunes it later from `roadmap stats`.
+- **`unblock-task`**: when a run stops, finds out why from the runner's logs and your working tree, explains it, and drafts the command to continue (`resume --note`, `retry` or `recover`).
+- **`write-adr`**: settles an open design question in a decision record precise enough for the agents to implement without guessing.
+- **`deliver-milestone`**: reviews what the runner committed, checks docs and roadmap status, writes changesets or release notes, and drafts the pull request.
 
 With pnpm 12.11 or later, approve them once after installing and pnpm links them into your agents' skill folders:
 
