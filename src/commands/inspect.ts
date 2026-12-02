@@ -1,11 +1,16 @@
 // roadmap doctor and roadmap dry: read-only checks of the environment and the queue.
+import fs from "node:fs";
+import path from "node:path";
+
 import { describeReviews } from "../code-review.ts";
 import { commitConvention, fallbackCommitMessage, followsConvention } from "../commits.ts";
 import { git, run } from "../git.ts";
+import { WORK_ROOT } from "../paths.ts";
 import { commandFor, escalationLadder, providerOfProfile, tierOf } from "../profiles.ts";
 import { project } from "../project.ts";
 import { isInCooldown } from "../quotas.ts";
 import { isClosed, readQueue, verifyQueue } from "../queue.ts";
+import { milestonePattern, milestonesOf, projectRoadmaps } from "../roadmap-status.ts";
 import { roadmapExcerpts } from "../roadmap.ts";
 import type { Task } from "../types.ts";
 
@@ -35,6 +40,16 @@ export function doctor(): void {
 
   for (const section of roadmapExcerpts()) {
     console.log("Context section", section.missing ? "MISSING:" : "ok:", section.file, "#", section.section);
+  }
+  console.log("Milestone pattern:", milestonePattern());
+  for (const file of projectRoadmaps()) {
+    const full = path.join(WORK_ROOT(), file);
+    if (!fs.existsSync(full)) {
+      console.log("Roadmap MISSING:", file);
+      continue;
+    }
+    const ids = milestonesOf(fs.readFileSync(full, "utf8").split("\n")).map((m) => m.id);
+    console.log(`Milestones in ${file}:`, ids.length ? ids.join(", ") : "none (check milestonePattern)");
   }
   for (const line of describeReviews()) console.log(line);
 }

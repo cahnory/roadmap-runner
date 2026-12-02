@@ -1,5 +1,6 @@
 // Commit messages: the implementer proposes one; the runner checks it and falls back to the task title.
 import { project } from "./project.ts";
+import { milestonePattern } from "./roadmap-status.ts";
 import type { Task } from "./types.ts";
 import { warn } from "./view.ts";
 
@@ -33,8 +34,10 @@ export function followsConvention(message: string | undefined): message is strin
 /** `<commitScope or project>: <task title>` without the task ID, truncated at a word boundary. */
 export function fallbackCommitMessage(task: Task): string {
   const { config, name } = project();
+  // A leading task ID (`<milestone ID>-<n>…`) and its separator: "API-03-2: Add cursor" → "Add cursor".
+  const taskId = new RegExp(`^(?:${milestonePattern()})(?:-[a-z0-9]+)*\\s*[:—–-]\\s*`);
   let title = task.title
-    .replace(/^[A-Z]+-\d+(?:-\d+)*\s*[:—–-]\s*/, "")
+    .replace(taskId, "")
     .trim()
     .replace(/\s*:\s+/g, " - ");
   title = title.charAt(0).toUpperCase() + title.slice(1);

@@ -86,6 +86,7 @@ How much of a failing validation's output the agent receives: its last 150 lines
 | `roadmaps` | The project's roadmap files, relative to the repository root. Usually set in the project's `config.json` by `roadmap init` or `roadmap project new`. | `["ROADMAP.md"]` |
 | `contextSections` | Roadmap sections every agent receives verbatim, besides the ones its task cites: `[{ "file": "ROADMAP.md", "section": "Invariants" }]`. `section` is the heading text, without the `#`. | none |
 | `maxExcerptChars` | Most roadmap text one session receives. | `24000` |
+| `milestonePattern` | Regular expression for a milestone ID at the start of a heading (`### API-03 — Pagination`), of a milestone table row or of a Mermaid node label. The whole match is the ID; it must not be followed by a letter, a digit, `_` or `-`. Status sync, compaction and milestone reviews find milestones with it, the fallback commit message drops a task ID built on it from the task title, and a task belongs to a milestone when its ID starts with `<milestone ID>-`. `roadmap doctor` lists the milestones it finds. Escape backslashes in JSON: `"M\\d+"`. | `[A-Z][A-Z0-9]*-\d+` |
 
 ### Roadmap status
 

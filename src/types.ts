@@ -113,6 +113,11 @@ export interface Config {
   commitScope?: string;
   /** The project's own Git worktree, set by `roadmap project worktree`: agents work and commit there. */
   worktree?: ProjectWorktree;
+  /**
+   * Regular expression for a milestone ID at the start of a heading, table row or diagram label
+   * (default `[A-Z][A-Z0-9]*-\d+`: `API-03`). The ID must not be followed by a word character or `-`.
+   */
+  milestonePattern?: string;
   /** Keep the milestone table's Status column and the diagram's classes in sync with the checklists (default true). */
   statusSync?: boolean;
   /** Status column values; defaults: "✅ Done", "🟡 In progress", "Pending". */

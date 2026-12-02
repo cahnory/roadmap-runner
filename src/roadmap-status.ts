@@ -26,14 +26,30 @@ export const DEFAULT_STATUS_LABELS: Record<MilestoneState, string> = {
   pending: "Pending",
 };
 
-/** A milestone ID at the start of a heading or label: `PGA-08`, `API-3`, `RM-01`. */
-const MILESTONE_ID = /^([A-Z][A-Z0-9]*-\d+)(?![\w-])/;
+/** Default `milestonePattern`: a milestone ID such as `PGA-08`, `API-3`, `RM-01`. */
+export const DEFAULT_MILESTONE_PATTERN = "[A-Z][A-Z0-9]*-\\d+";
+
+/**
+ * Matches a milestone ID at the start of a heading or label (the whole match is the ID). The ID must
+ * not run on into a word character or a hyphen, so `PGA-08-api` (a task ID) is not a milestone.
+ */
+export const milestonePattern = (): string => project().config.milestonePattern ?? DEFAULT_MILESTONE_PATTERN;
+
+export function milestoneIdRegExp(pattern = milestonePattern()): RegExp {
+  try {
+    return new RegExp(`^(?:${pattern})(?![\\w-])`);
+  } catch (error) {
+    throw new Error(`Invalid milestonePattern ${JSON.stringify(pattern)}: ${(error as Error).message}`);
+  }
+}
+
+const milestoneIdOf = (text: string, regExp: RegExp): string | undefined => text.match(regExp)?.[0];
 const CHECKBOX = /^[-*] \[([ xX])\] /;
 
 const isFence = (line: string): boolean => /^\s*(```|~~~)/.test(line);
 
 /** Milestone sections and their state. A task `<ID>-…` done in the queue makes its milestone active. */
-export function milestonesOf(lines: string[], doneTaskIds: string[] = []): Milestone[] {
+export function milestonesOf(lines: string[], doneTaskIds: string[] = [], idRegExp = milestoneIdRegExp()): Milestone[] {
   const headings: { line: number; level: number; text: string }[] = [];
   let inFence = false;
   lines.forEach((line, index) => {
@@ -46,7 +62,7 @@ export function milestonesOf(lines: string[], doneTaskIds: string[] = []): Miles
 
   const milestones: Milestone[] = [];
   headings.forEach((heading, index) => {
-    const id = heading.text.match(MILESTONE_ID)?.[1];
+    const id = milestoneIdOf(heading.text, idRegExp);
     if (!id || heading.level < 2) return;
     const end = headings.slice(index + 1).find((h) => h.level <= heading.level)?.line ?? lines.length;
     const boxes = lines.slice(heading.line + 1, end).flatMap((line) => line.match(CHECKBOX)?.[1] ?? []);
@@ -136,7 +152,12 @@ const SEPARATOR_ROW = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
  * Updates the Status cell of milestone rows in tables that have a Status column. A cell holding
  * something other than a known label (e.g. "Deferred") is the author's and is left alone.
  */
-function syncTables(lines: string[], states: Map<string, MilestoneState>, labels: Record<MilestoneState, string>): string[] {
+function syncTables(
+  lines: string[],
+  states: Map<string, MilestoneState>,
+  labels: Record<MilestoneState, string>,
+  idRegExp: RegExp,
+): string[] {
   const known = new Set([...Object.values(labels), "done", "in progress", "pending", ""].map((l) => l.toLowerCase()));
   const out = [...lines];
   let inFence = false;
@@ -154,7 +175,7 @@ function syncTables(lines: string[], states: Map<string, MilestoneState>, labels
       const body = out.slice(i + 2, end).map(cells);
       let changed = false;
       for (const row of body) {
-        const id = row[0]?.replace(/[`*[\]]/g, "").trim().match(MILESTONE_ID)?.[1];
+        const id = milestoneIdOf((row[0] ?? "").replace(/[`*[\]]/g, "").trim(), idRegExp);
         const state = id ? states.get(id) : undefined;
         if (!state || !known.has((row[status] ?? "").toLowerCase())) continue;
         if (row[status] !== labels[state]) {
@@ -171,7 +192,7 @@ function syncTables(lines: string[], states: Map<string, MilestoneState>, labels
 }
 
 /** Rewrites the `class … done|active` lines of Mermaid diagrams that define both classes. */
-function syncDiagrams(lines: string[], states: Map<string, MilestoneState>): string[] {
+function syncDiagrams(lines: string[], states: Map<string, MilestoneState>, idRegExp: RegExp): string[] {
   const out = [...lines];
   for (let i = 0; i < out.length; i++) {
     if (!/^\s*```\s*mermaid\b/.test(out[i]!)) continue;
@@ -191,7 +212,7 @@ function syncDiagrams(lines: string[], states: Map<string, MilestoneState>): str
       if (/^\s*(class|classDef)\b/.test(line)) continue;
       for (const match of line.matchAll(/([A-Za-z_][\w]*)\s*[[({]+"?([^\])}"]+)/g)) {
         const [, node, label] = match;
-        const id = label!.trim().match(MILESTONE_ID)?.[1];
+        const id = milestoneIdOf(label!.trim(), idRegExp);
         const state = id ? states.get(id) : undefined;
         if (!state || seen.has(node!)) continue;
         seen.add(node!);
@@ -224,11 +245,16 @@ function syncDiagrams(lines: string[], states: Map<string, MilestoneState>): str
 }
 
 /** The roadmap text with its milestone table and diagram matching the milestones' state. */
-export function syncStatusText(text: string, doneTaskIds: string[], labels = DEFAULT_STATUS_LABELS): string {
+export function syncStatusText(
+  text: string,
+  doneTaskIds: string[],
+  labels = DEFAULT_STATUS_LABELS,
+  idRegExp = milestoneIdRegExp(),
+): string {
   const lines = text.split("\n");
-  const states = new Map(milestonesOf(lines, doneTaskIds).map((m) => [m.id, m.state]));
+  const states = new Map(milestonesOf(lines, doneTaskIds, idRegExp).map((m) => [m.id, m.state]));
   if (!states.size) return text;
-  return syncDiagrams(syncTables(lines, states, labels), states).join("\n");
+  return syncDiagrams(syncTables(lines, states, labels, idRegExp), states, idRegExp).join("\n");
 }
 
 /** Roadmap files of the project, as configured. */
@@ -242,13 +268,14 @@ export function syncRoadmapStatus(queue: Queue, alsoDone: string[] = []): string
   const { config } = project();
   if (config.statusSync === false) return [];
   const labels = { ...DEFAULT_STATUS_LABELS, ...config.statusLabels };
+  const idRegExp = milestoneIdRegExp();
   const done = [...queue.filter((t) => t.status === "done").map((t) => t.id), ...alsoDone];
   const changed: string[] = [];
   for (const file of projectRoadmaps()) {
     const full = path.join(WORK_ROOT(), file);
     if (!fs.existsSync(full)) continue;
     const before = fs.readFileSync(full, "utf8");
-    const after = syncStatusText(before, done, labels);
+    const after = syncStatusText(before, done, labels, idRegExp);
     if (after !== before) {
       fs.writeFileSync(full, after);
       changed.push(file);
