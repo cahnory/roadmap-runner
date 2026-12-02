@@ -14,6 +14,7 @@ import { copyRoadmapsOut } from "./roadmap-files.ts";
 import { syncRoadmapStatus } from "./roadmap-status.ts";
 import type { ImplementResult, ImplementStatus, PermissionDenial, Queue, Task } from "./types.ts";
 import { logUsage } from "./usage.ts";
+import { titleTask } from "./title.ts";
 import { detail, dim, success, taskStart, warn } from "./view.ts";
 import { assertSafe, validate } from "./validation.ts";
 
@@ -148,6 +149,7 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
     ladder.unshift(task.activeProfile);
   }
   taskStart(task.id, task.title, ladder, resume ? ["RESUME"] : []);
+  titleTask(task, queue);
 
   /** Profiles skipped for quota, with attempts left: the ones a quota wait waits for. */
   const quotaProfiles: string[] = [];

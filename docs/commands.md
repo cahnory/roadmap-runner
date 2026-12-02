@@ -168,4 +168,4 @@ Where `name` is optional, it defaults to the active project. Roadmap files are r
 | Variable | What it does |
 | --- | --- |
 | `ROADMAP_RUNNER_DIR` | Use this data directory instead of `.roadmap-runner/` at the root of the repository. |
-| `ROADMAP_PLAIN` | Print plain lines instead of the live terminal view (also the case outside a terminal and in CI). |
+| `ROADMAP_PLAIN` | Print plain lines instead of the live terminal view, and leave the terminal title alone (also the case outside a terminal and in CI). |

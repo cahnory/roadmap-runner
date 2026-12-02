@@ -15,6 +15,7 @@ import { reviewAction, type Review } from "./review.ts";
 import { cwdAfter, describeToolUse, ruleAllows, suggestRules } from "./permissions.ts";
 import { WORK_ROOT } from "./paths.ts";
 import { checkpointsDir, scratchDir } from "./project.ts";
+import { titlePhase } from "./title.ts";
 import { askSelectWithTimeout, askText, interactive } from "./ui.ts";
 import { detail as detailLine, emit, warn, withHeldOutput } from "./view.ts";
 
@@ -140,7 +141,8 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
     }
     notify("step", { subtitle: `🔐 ${settings.taskId}: permission requested`, message: `${tool}: ${detail}` });
 
-    return withHeldOutput(async () => {
+    const endTitle = titlePhase("🔐", `waiting for you: ${tool}`);
+    return withHeldOutput(async (): Promise<Answer> => {
       const reviewNote = review
         ? `\n${review.investigated ? "investigator" : "reviewer"} (${review.profile}): ${review.reason}`
         : "";
@@ -179,7 +181,7 @@ export async function startApprovals(settings: ApprovalSettings): Promise<Approv
         return { behavior: "deny", message: "The operator denied this action: " + (await askText("Message to the agent")) };
       }
       return { behavior: "deny", message: "The operator denied this action." };
-    });
+    }).finally(endTitle);
   }
 
   const server = net.createServer((socket) => {

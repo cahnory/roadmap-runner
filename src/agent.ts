@@ -14,6 +14,7 @@ import { claudeAllowedTools, providerOf } from "./providers/argv.ts";
 import { AgentError, invoke, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable, QuotaExhausted } from "./quotas.ts";
 import type { AgentKind, Config } from "./types.ts";
+import { titleSession } from "./title.ts";
 import { logUsage } from "./usage.ts";
 import { costLabel, dim, duration, flagChip, profileChip, sessionView, warn, type SessionView } from "./view.ts";
 
@@ -100,6 +101,7 @@ export async function runAgent(
   const session: SessionView = options.quiet
     ? { step() {}, pause() {}, done() {}, fail() {} }
     : sessionView(header);
+  const endTitle = options.quiet ? () => {} : titleSession(kind, profileName);
   const startedAt = Date.now();
   // Ignored roadmaps follow a project into its worktree, and the implementer's edits come back.
   const roadmapSession = kind === "plan" || kind === "implement" || kind === "audit";
@@ -166,6 +168,7 @@ export async function runAgent(
     });
     throw error;
   } finally {
+    endTitle();
     approvals?.close();
     if (kind === "implement") {
       try {

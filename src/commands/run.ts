@@ -22,6 +22,7 @@ import { drawFooter, registerKey } from "../keys.ts";
 import { RELOAD, withQuotaWait } from "../quota-wait.ts";
 import { carried, reloadReady, restoreControls, takeReloadRequest } from "../reload.ts";
 import { runCost } from "../usage.ts";
+import { titlePhase, titleRun, titleTask } from "../title.ts";
 import { detail, emit, info, note, runStart, success, warn } from "../view.ts";
 import { formatDuration } from "../providers/events.ts";
 import { assertSafe, validate } from "../validation.ts";
@@ -301,6 +302,7 @@ export async function runRoadmap(mode: RunMode = "run"): Promise<void> {
     `roadmap ${options().command.split(" ")[0]} · ${project().name} · ${done}/${queue.length} done` +
       (carried ? ` · ↻ reload ${carried.count}` : ""),
   );
+  titleRun(project().name, queue);
 
   const active = queue.filter(isUnresolved);
   if (active.length > 1) throw Error("Multiple unresolved tasks; inspect queue manually.");
@@ -334,7 +336,9 @@ export async function runRoadmap(mode: RunMode = "run"): Promise<void> {
   while (executed < config.maxTasksPerRun) {
     if (controls.pause && !controls.stop && !controls.reload) {
       info("⏸ Paused: press p to continue, s then p to stop, or r to reload.");
+      const endTitle = titlePhase("⏸", "paused");
       await waitWhilePaused();
+      endTitle();
       if (!controls.stop && !controls.reload) info("▶ Resumed.");
     }
     if (controls.stop) {
@@ -358,6 +362,7 @@ export async function runRoadmap(mode: RunMode = "run"): Promise<void> {
     if (queue.some((t) => t.status === "pending")) throw Error("No runnable task: unresolved dependencies");
     if (plans >= maxPlans) break;
     plans++;
+    titleTask(null, queue);
 
     const result = await withQuotaWait(() => planTasks(planPayload(queue), queue));
     if (result === RELOAD) break;

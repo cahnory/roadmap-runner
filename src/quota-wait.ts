@@ -11,6 +11,7 @@ import { notify } from "./notify.ts";
 import { project } from "./project.ts";
 import { nextAvailableAt, QuotaExhausted } from "./quotas.ts";
 import { reloadReady } from "./reload.ts";
+import { titlePhase } from "./title.ts";
 import { progress } from "./view.ts";
 
 /** Returned instead of a result when the operator asked for a reload during a wait. */
@@ -39,6 +40,7 @@ async function waitForQuota(error: QuotaExhausted): Promise<"retry" | typeof REL
   const who = [...new Set(error.profiles)].join(", ");
   notify("run", { subtitle: "⏳ Quota épuisé", message: `Reprise vers ${clock(until)} (${who})` });
   const shown = progress(`⏳ Quota exhausted (${who}): waiting until ${clock(until)} · s ends the run, r reloads`);
+  const endTitle = titlePhase("⏳", `quota exhausted, resumes at ${clock(until)}`);
   const startedAt = Date.now();
   const outcome = await new Promise<"retry" | "stop" | typeof RELOAD>((resolve) => {
     const end = (value: "retry" | "stop" | typeof RELOAD) => {
@@ -58,6 +60,7 @@ async function waitForQuota(error: QuotaExhausted): Promise<"retry" | typeof REL
       else if (Date.now() >= until) end("retry");
     }, 1000);
   });
+  endTitle();
   waitedMs += Date.now() - startedAt;
   if (outcome === "stop") {
     shown.fail("Quota wait stopped");

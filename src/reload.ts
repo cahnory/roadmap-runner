@@ -20,6 +20,7 @@ import { options } from "./options.ts";
 import { readJson, writeJsonAtomic } from "./json.ts";
 import { runnerPid } from "./monitor.ts";
 import { DATA_DIR } from "./paths.ts";
+import { restoreTitle } from "./title.ts";
 import { warn } from "./view.ts";
 
 /** The entry script of this process (the roadmap bin), executed again on reload. */
@@ -129,6 +130,8 @@ export function relaunch(startedAt: number): never {
   // Show the cursor and leave raw mode, in case something left them changed.
   if (process.stdout.isTTY) process.stdout.write("\x1b[?25h");
   if (process.stdin.isTTY) process.stdin.setRawMode(false);
+  // execve skips exit handlers: give the saved title back, the new process saves it again.
+  restoreTitle();
   process.execve!(process.execPath, [process.execPath, ...process.execArgv, MAIN, ...args], {
     ...process.env,
     [ENV_KEY]: JSON.stringify(next),

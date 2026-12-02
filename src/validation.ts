@@ -8,6 +8,7 @@ import { WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { project } from "./project.ts";
 import { validationLabel } from "./prompts.ts";
 import type { Task, ValidationFailure } from "./types.ts";
+import { titlePhase } from "./title.ts";
 import { detail, dim, progress } from "./view.ts";
 
 interface CommandOutcome {
@@ -68,6 +69,7 @@ export async function validate(task: Task): Promise<ValidationFailure | null> {
     const label = validationLabel(command);
     const logFile = path.join(stateDir, `${stamp}-validation-${index}.log`);
     const spin = progress(`🧪 ${label}  ${dim(relativeToRepo(logFile))}`);
+    const endTitle = titlePhase("🧪", label);
 
     const fd = fs.openSync(logFile, "w", 0o600);
     let result;
@@ -75,6 +77,7 @@ export async function validate(task: Task): Promise<ValidationFailure | null> {
       result = await runLogged(executable, argv, fd, config.timeoutMinutes * 60000);
     } finally {
       fs.closeSync(fd);
+      endTitle();
     }
     if (result.status === 0) spin.stop(`🧪 ${label} passed`);
     else if (result.signal || result.error) spin.fail(`🧪 ${label} interrupted`);
