@@ -1,4 +1,5 @@
 // roadmap doctor and roadmap dry: read-only checks of the environment and the queue.
+import { describeReviews } from "../code-review.ts";
 import { commitConvention, fallbackCommitMessage, followsConvention } from "../commits.ts";
 import { git, run } from "../git.ts";
 import { commandFor, escalationLadder, providerOfProfile, tierOf } from "../profiles.ts";
@@ -35,6 +36,7 @@ export function doctor(): void {
   for (const section of roadmapExcerpts()) {
     console.log("Context section", section.missing ? "MISSING:" : "ok:", section.file, "#", section.section);
   }
+  for (const line of describeReviews()) console.log(line);
 }
 
 function ladderColumn(task: Task): string {
@@ -71,4 +73,5 @@ export function dryRun(): void {
     console.log(`  ${followsConvention(shown) ? "✓" : "✖"} ${task.id.padEnd(12)} ${source.padEnd(8)} ${shown}`);
   }
   console.log("Convention: " + commitConvention());
+  for (const line of describeReviews()) console.log(line);
 }

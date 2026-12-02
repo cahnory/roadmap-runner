@@ -21,7 +21,8 @@ function planningRules(): string {
 - Size tasks so each fits one session and ends with green validation. Every task pays a fixed cost (exploration, full validation, commit): merge adjacent mechanical changes, split only at natural validation boundaries or where a cheaper tier can handle part of the work.
 - Scope check before fixing \`files\`: follow the dependency closure of the change (types and functions it must touch, callers whose signatures change, generic parameters that propagate, shared helpers). If the closure is large, create prerequisite tasks first. If the task needs a design decision that the roadmap or an ADR has not made, create a design task (document or ADR update) before the implementation task.
 - knownTasks lists existing task IDs: never reuse them.
-- If \`rescope\` is present, an implementer reported that this task cannot be done as scoped; \`rescope.findings\` explains why. If \`rescope.stash\` is present, the implementer's partial work is saved in that git stash: tell the replacement tasks to reuse it where sound (\`git stash show -p --include-untracked <ref>\`). Return only the tasks that replace it (new IDs such as <id>-a, <id>-b), including the prerequisites and design tasks the findings call for, with dependencies among them or on done tasks; tasks that depended on the replaced task will depend on all replacements. If a human decision is required first, return no tasks and state the decision and its options in \`reason\`.`;
+- If \`rescope\` is present, an implementer reported that this task cannot be done as scoped; \`rescope.findings\` explains why. If \`rescope.stash\` is present, the implementer's partial work is saved in that git stash: tell the replacement tasks to reuse it where sound (\`git stash show -p --include-untracked <ref>\`). Return only the tasks that replace it (new IDs such as <id>-a, <id>-b), including the prerequisites and design tasks the findings call for, with dependencies among them or on done tasks; tasks that depended on the replaced task will depend on all replacements. If a human decision is required first, return no tasks and state the decision and its options in \`reason\`.
+- If \`review\` is present, a code review of committed work (\`review.scope\`: task, milestone or roadmap; \`review.reviewedTasks\`) found the blocking problems in \`review.findings\`. Plan only the tasks that fix them, nothing else from the roadmap: fold related findings into one task, and give each task the reviewed tasks it fixes in \`dependsOn\`. When \`review.milestone\` is present, start every new ID with \`<milestone>-\` so the tasks belong to that milestone. Return no tasks, and say why in \`reason\`, when a finding needs a human decision or is not a real problem.`;
 }
 
 function implementationRules(): string {
@@ -98,6 +99,14 @@ export function implementPayload(task: Task, resuming: boolean) {
 export function idlePrompt(minutes: number): string {
   return `The runner stopped this session because it produced no output for ${minutes} minutes: a command probably hung (waiting for input, a server or watcher that never exits, a deadlock) or ran far longer than expected.
 Do not rerun that command as it was. Check git status and your checkpoint, then continue the task with commands that finish on their own (narrower test selections, reduced inputs, no interactive or watch modes), and return the result object with the same schema. If the work needs that command, return blocked and name it.\n`;
+}
+
+/** Follow-up sent to the same session after the code review asked for changes. */
+export function reviewFixPrompt(findings: string): string {
+  return `The runner's code review of your changes found blocking problems:
+${findings}
+
+Fix them with focused changes (keep sound existing work), rerun the relevant targeted checks with concise output, then return the result object again with the same schema. If a finding is wrong, change nothing for it and explain why in \`summary\`: the reviewer reads it. Return escalate if the fixes need materially more complex work.\n`;
 }
 
 /** Follow-up sent to the same session after a validation failure. */

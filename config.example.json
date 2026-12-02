@@ -79,6 +79,7 @@
   "timeoutMinutes": 45,
   "idleTimeoutMinutes": 15,
   "approvals": { "prompt": true, "timeoutSeconds": 120, "reviewers": ["claude-haiku", "sol-light"], "investigate": true },
+  "review": { "profiles": ["sol-high", "claude-opus"], "maxRounds": 1, "task": false, "milestone": false, "roadmap": false },
   "validationTailLines": 150,
   "maxExcerptChars": 24000,
   "keepLogs": 60,

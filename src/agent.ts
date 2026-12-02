@@ -102,7 +102,7 @@ export async function runAgent(
     : sessionView(header);
   const startedAt = Date.now();
   // Ignored roadmaps follow a project into its worktree, and the implementer's edits come back.
-  const roadmapSession = kind === "plan" || kind === "implement";
+  const roadmapSession = kind === "plan" || kind === "implement" || kind === "audit";
   if (roadmapSession) copyRoadmapsIn();
   try {
     const result = await invoke({
@@ -120,7 +120,7 @@ export async function runAgent(
       stderrFile: path.join(stateDir, stamp + ".stderr"),
       timeoutMs: options.timeoutMs ?? config.timeoutMinutes * 60000,
       // Reviews and investigations are short and bounded by their own timeout.
-      ...(kind === "implement" || kind === "plan" ? { idleTimeoutMs: idleTimeoutMs(config) } : {}),
+      ...(kind === "implement" || kind === "plan" || kind === "audit" ? { idleTimeoutMs: idleTimeoutMs(config) } : {}),
       ...(approvals ? { isBusy: () => approvals!.busy() } : {}),
       resumeId: options.resumeId,
       extraAllowedTools,
@@ -129,7 +129,7 @@ export async function runAgent(
       // The reviewer sees the session's recent shell commands (the Bash tool keeps its directory).
       ...(approvals ? { onEvent: (event) => approvals!.observe(event) } : {}),
     });
-    const r = result.result as { tasks?: unknown[]; status?: string; decision?: string };
+    const r = result.result as { tasks?: unknown[]; status?: string; decision?: string; verdict?: string };
     const outcome =
       kind === "plan"
         ? `planned(${r.tasks?.length ?? 0})`
@@ -137,7 +137,9 @@ export async function runAgent(
           ? String(r.decision)
           : kind === "compact"
             ? "compacted"
-            : String(r.status);
+            : kind === "audit"
+              ? String(r.verdict)
+              : String(r.status);
     const label = kind === "plan" ? `done · ${r.tasks?.length ?? 0} tasks planned` : outcome;
     session.done([label, duration(startedAt), costLabel(result.usage)].filter(Boolean).join(" · "));
     logUsage({ ...record, durationMs: Date.now() - startedAt, usage: result.usage, outcome });

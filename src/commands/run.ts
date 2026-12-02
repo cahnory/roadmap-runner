@@ -6,7 +6,8 @@ import { completeTask } from "../execute.ts";
 import { dirtyFiles, git, stagedFiles, stashPush } from "../git.ts";
 import { writeJsonAtomic } from "../json.ts";
 import { WORK_ROOT } from "../paths.ts";
-import { planPayload, planTasks, runTask, warnUnresolvedRefs } from "../planning.ts";
+import { reviewRoadmap } from "../code-review.ts";
+import { planPayload, planReviewFixes, planTasks, runTask, warnUnresolvedRefs } from "../planning.ts";
 import { project } from "../project.ts";
 import { EXECUTION_KEYS, isUnresolved, readQueue, saveQueue, verifyQueue } from "../queue.ts";
 import type { Queue, Task } from "../types.ts";
@@ -362,6 +363,9 @@ export async function runRoadmap(mode: RunMode = "run"): Promise<void> {
     if (result === RELOAD) break;
     if (!result.tasks.length) {
       info(result.reason);
+      // Nothing left to plan: the roadmap review, when enabled, checks the whole before the run ends.
+      const findings = await reviewRoadmap(queue);
+      if (findings && (await planReviewFixes(queue, findings)) > 0) continue;
       break;
     }
     const next: Queue = [...queue, ...result.tasks.map((t): Task => ({ ...t, status: "pending" }))];

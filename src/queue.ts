@@ -26,6 +26,8 @@ export const EXECUTION_KEYS = [
   "interruption",
   "session",
   "pendingFix",
+  "pendingReview",
+  "reviewRounds",
   "commitMessage",
   "operatorNote",
   "permissionDenials",

@@ -15,6 +15,8 @@ The runner commits locally and never pushes. Delivery is the user's step: review
 
 ## 2. Review
 
+If the runner's code reviews are on, start from their findings: `roadmap report` lists the reviews of the last run, and `.roadmap-runner/projects/<project>/state/reviews.json` keeps them all. Notes and findings recorded without a fix (after `maxRounds`) are the open points to check first. In Claude Code, `/code-review` on the branch gives another, independent review.
+
 Read the diff by milestone (`git diff <upstream>...HEAD -- <paths>`), and check:
 
 - the acceptance criteria of each closed milestone are met, as the roadmap states them;

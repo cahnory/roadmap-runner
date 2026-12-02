@@ -1,6 +1,7 @@
 // Planning new tasks, and replanning a task whose implementer asked for a rescope.
 import { runAgent, runOnFirstAvailableSession } from "./agent.ts";
 import { plannerProfiles } from "./config.ts";
+import { reviewMilestones, type ReviewFixRequest } from "./code-review.ts";
 import { compactAfterTask } from "./compaction.ts";
 import { executeTask } from "./execute.ts";
 import { dirtyFiles, stagedFiles, stashPush, stashRestore } from "./git.ts";
@@ -222,10 +223,42 @@ async function rescopeTask(task: Task, queue: Queue, findings: string): Promise<
   warnUnresolvedRefs(result.tasks);
 }
 
+/**
+ * Plans the blocking findings of a code review as new tasks (the planner may decline them). Returns the
+ * number of tasks added. A planner failure leaves the findings in roadmap report and the run goes on.
+ */
+export async function planReviewFixes(queue: Queue, review: ReviewFixRequest): Promise<number> {
+  const what = review.scope === "milestone" ? `milestone ${review.milestone}` : review.scope === "task" ? `task ${review.reviewedTasks[0]}` : "roadmap";
+  let result: PlanResult;
+  try {
+    result = await planTasks({ ...planPayload(queue), review }, queue);
+  } catch (error) {
+    if (dirtyFiles() || stagedFiles()) throw error;
+    warn(`The ${what} review findings were not planned (${(error as Error).message.split("\n")[0]}); roadmap report lists them.`);
+    return 0;
+  }
+  if (!result.tasks.length) {
+    info(`No task planned for the ${what} review findings: ${result.reason}`);
+    return 0;
+  }
+  const next: Queue = [...queue, ...result.tasks.map((t): Task => ({ ...t, status: "pending" }))];
+  verifyQueue(next);
+  queue.splice(0, queue.length, ...next);
+  saveQueue(queue);
+  info(`🔍 ${what} review findings planned as ${result.tasks.map((t) => t.id).join(", ")}`);
+  warnUnresolvedRefs(result.tasks);
+  return result.tasks.length;
+}
+
 export async function runTask(task: Task, queue: Queue, resume: boolean): Promise<void> {
   // The roadmap excerpts are built from your latest version of an ignored roadmap.
   copyRoadmapsIn();
   const outcome = await executeTask(task, queue, resume);
-  if (outcome?.rescope) await rescopeTask(task, queue, outcome.rescope);
-  else if (task.status === "done") await compactAfterTask(task, queue);
+  if (outcome && "rescope" in outcome) return rescopeTask(task, queue, outcome.rescope);
+  if (task.status !== "done") return;
+  if (outcome?.reviewFixes) await planReviewFixes(queue, outcome.reviewFixes);
+  // A milestone that gets review tasks is compacted once they are done.
+  let planned = 0;
+  for (const request of await reviewMilestones(task, queue)) planned += await planReviewFixes(queue, request);
+  if (!planned) await compactAfterTask(task, queue);
 }

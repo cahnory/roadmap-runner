@@ -11,6 +11,8 @@ Turn a roadmap into commits while you sleep.
 3. **Validate.** The runner runs your validation command. On failure, the same agent gets the error output and tries again.
 4. **Commit.** A passing task is committed with a clear message, and the next task starts. When the queue is empty, the runner plans again.
 
+Optionally, a reviewer agent checks each task before its commit, each milestone when it closes, or the whole roadmap when it is done (see [Code reviews](#code-reviews)).
+
 Along the way, it handles provider quotas (it waits for the reset or switches provider), asks you before an agent does something outside its allowed commands, and keeps track of what every task cost.
 
 ## Requirements
@@ -147,6 +149,33 @@ Agents tick a milestone's checkboxes and add a short status note under them. The
 
 Compaction is automatic (`"compaction": "auto"`) when Git tracks your roadmaps. A roadmap that Git ignores has no history to undo a bad rewrite, so the runner then only suggests `roadmap compact <milestone>` (`"manual"`); `"off"` disables it. `roadmap compact --list` shows each section's size, and `roadmap compact [milestone]` compacts on demand. Compaction sessions use `compactionProfiles` (default: your planner profiles).
 
+## Code reviews
+
+Validation proves that the code builds and the tests pass, not that a task did what it was asked. Reviews add a reviewer agent that reads the changes and returns blocking findings (an acceptance criterion not met, a bug, tests weakened, changes outside the scope) and notes (everything else). They are off until you turn them on, at three levels:
+
+- **`task`**: after a task passes validation, before its commit. By default, the implementer gets the blocking findings and fixes them, like a validation failure.
+- **`milestone`**: after the task that closes a milestone (every checkbox ticked) is committed. The reviewer sees the milestone's section, its tasks and their combined changes. By default, the planner turns blocking findings into tasks of that milestone.
+- **`roadmap`**: when the planner finds nothing left and every milestone is done, before the run ends. The reviewer sees the roadmap and all the changes not reviewed yet. By default, the findings become tasks, and the run goes on with them.
+
+```jsonc
+"review": {
+  "profiles": ["sol-high", "claude-opus"],  // reviewers, in fallback order (default: plannerProfiles)
+  "maxRounds": 1,
+  "task": false,
+  "milestone": true,
+  "roadmap": { "prompt": "Use the code-review skill.", "profiles": ["claude-opus"] }
+}
+```
+
+The top-level settings are defaults that every level inherits. Each level is `false` (or absent) to turn it off, `true` to use the defaults, or an object to override some of them. `"review": false` turns them all off, and a project's `config.json` can override the whole block.
+
+- **`profiles`**: a reviewer on another provider than the implementer finds more than one that reviews its own kind of work.
+- **`prompt`**: a prompt file (a name ending in `.md`, looked up in the project's `prompts/` folder, then the project folder, then the repository) or inline text. It replaces the built-in prompt of the level. Whatever the prompt, the runner adds its own rules (read only, what counts as blocking, the answer format) and the input: the diff, the task or milestone, the roadmap. To use a skill your agent has, such as Claude Code's `/code-review`, name it in the prompt; skills are available to review sessions.
+- **`onFindings`**: what happens with blocking findings. `fix` (task reviews only): the implementer fixes them before the commit; the round counts as an attempt, so a model that cannot fix them escalates. `tasks`: the planner turns them into tasks (it may decline a finding that needs your decision, and says so). `note`: recorded only. `block`: the run stops; for a task, fix it and run `roadmap recover`, or give your decision with `roadmap resume --note`.
+- **`maxRounds`** (default 1): how many rounds of fixes a review may ask for. After that, blocking findings of the same task, milestone or roadmap are recorded as notes, so a reviewer and an implementer that disagree cannot loop.
+
+Reviewers only read: they cannot edit files, their shell is limited to read-only Git and search, and the runner stops if the worktree changed during a review. A review that fails (error, quota, invalid answer) is skipped with a warning and the run goes on. `roadmap report` lists each review of the run with its findings (they are kept in `state/reviews.json`), `roadmap stats` shows their cost as `audit` sessions, and `roadmap dry` shows the effective settings of each level.
+
 ## Costs
 
 The runner starts each task with the cheapest suitable model and escalates only when needed. `roadmap stats` shows tokens, cost and duration by model and by task (for the active project, a named one, or `--all`), so you can spot expensive tasks and tune the model descriptions the planner chooses from.
@@ -161,7 +190,7 @@ The package ships skills for your coding agent (Claude Code, Codex and others th
 - **`tune-runner`**: fits the configuration to your repository (full validation command, commit convention, context sections, models, permissions), and tunes it later from `roadmap stats`.
 - **`unblock-task`**: when a run stops, finds out why from the runner's logs and your working tree, explains it, and drafts the command to continue (`resume --note`, `retry` or `recover`).
 - **`write-adr`**: settles an open design question in a decision record precise enough for the agents to implement without guessing.
-- **`deliver-milestone`**: reviews what the runner committed, checks docs and roadmap status, writes changesets or release notes, and drafts the pull request.
+- **`deliver-milestone`**: reviews what the runner committed (starting from the runner's own review findings, if reviews are on), checks docs and roadmap status, writes changesets or release notes, and drafts the pull request.
 
 With pnpm 12.11 or later, approve them once after installing and pnpm links them into your agents' skill folders:
 

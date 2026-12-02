@@ -1,4 +1,5 @@
 // Configuration checks, run before any command that uses the project.
+import { reviewConfigIssues } from "./code-review.ts";
 import { project } from "./project.ts";
 import { providerOf } from "./providers/argv.ts";
 
@@ -33,6 +34,9 @@ export function verifyConfig(): void {
   if (config.approvals?.investigate != null && typeof config.approvals.investigate !== "boolean") {
     throw Error("Invalid config: approvals.investigate must be true or false");
   }
+
+  const reviewIssues = reviewConfigIssues();
+  if (reviewIssues.length) throw Error("Invalid config: " + reviewIssues.join("; "));
 
   for (const key of POSITIVE_INTEGER_KEYS) {
     if (!Number.isInteger(config[key]) || config[key] <= 0) throw Error("Invalid config: " + key);

@@ -74,12 +74,20 @@ function keepAvailableProfiles(config: Config, notes: string[]): Config {
   const keep = (names: string[] | undefined) => names?.filter((name) => name in profiles);
   const plannerProfiles = keep(config.plannerProfiles);
   const reviewers = keep(config.approvals?.reviewers);
+  const review = config.review ? { ...config.review } : config.review;
+  if (review) {
+    const codeReviewers = keep(review.profiles);
+    // With no reviewer left, reviews fall back to the planner profiles.
+    if (codeReviewers?.length) review.profiles = codeReviewers;
+    else delete review.profiles;
+  }
   return {
     ...config,
     profiles,
     providers,
     ...(plannerProfiles ? { plannerProfiles } : {}),
     ...(config.approvals ? { approvals: { ...config.approvals, ...(reviewers ? { reviewers } : {}) } } : {}),
+    ...(review !== undefined ? { review } : {}),
   };
 }
 

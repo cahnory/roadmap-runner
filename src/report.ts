@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { readReviews } from "./code-review.ts";
 import { options } from "./options.ts";
 import { readJson, parseJsonLines, writeJsonAtomic } from "./json.ts";
 import { LOCK_DIR } from "./paths.ts";
@@ -177,6 +178,12 @@ export function printReport(): void {
   const escalations = sessions.filter((r) => r.kind === "implement" && r.outcome === "escalate").length;
   const errors = sessions.filter((r) => ["error", "unavailable"].includes(r.outcome)).length;
 
+  const reviews = readReviews().filter((r) => {
+    const at = Date.parse(r.at);
+    return at >= run.startedAt && (run.endedAt === undefined || at <= run.endedAt + 5000);
+  });
+  const reviewChanges = reviews.filter((r) => r.verdict === "changes").length;
+
   const fitTitle = (title: string): string => (title.length > 70 ? title.slice(0, 69) + "…" : title.padEnd(70));
   const line = (t: Task, extra = ""): string => `  ${t.id.padEnd(12)} ${fitTitle(t.title)}${extra}`;
 
@@ -202,6 +209,18 @@ export function printReport(): void {
     if (replacedThisRun.length) {
       console.log(`\n↺ Replaced this run (${replacedThisRun.length})`);
       for (const t of replacedThisRun) console.log(line(t, `  → ${(t.replacedBy ?? []).join(", ")}`));
+    }
+
+    if (reviews.length) {
+      console.log(`\n🔍 Reviews this run (${reviews.length}, ${reviewChanges} with blocking findings)`);
+      for (const r of reviews) {
+        const blocking = r.findings.filter((f) => f.severity === "blocking");
+        const notes = r.findings.length - blocking.length;
+        const target = r.scope === "milestone" ? r.target.split("#").pop()! : r.target;
+        const counts = [blocking.length && `${blocking.length} blocking`, notes && `${notes} note${notes > 1 ? "s" : ""}`].filter(Boolean).join(", ");
+        console.log(`  ${r.scope.padEnd(9)} ${target.padEnd(12)} ${r.verdict}${r.action !== "none" ? " → " + r.action : ""}${counts ? ` (${counts})` : ""} · ${r.profile}`);
+        for (const f of r.findings) console.log(`               [${f.severity}] ${f.location}: ${f.summary.split("\n")[0]!.slice(0, 110)}`);
+      }
     }
 
     if (unresolved.length) {
@@ -257,6 +276,7 @@ export function printReport(): void {
     const c = perTask.get(current.id);
     console.log(`Current    ${current.id} on ${current.activeProfile ?? "?"}${c?.sessions ? ` (${c.sessions} session${c.sessions > 1 ? "s" : ""} done)` : ""} · ${current.title.slice(0, 60)}`);
   }
+  if (reviews.length) console.log(`Reviews    ${reviews.length} · ${reviewChanges} with blocking findings`);
   console.log(`Cost       ${dollars(cost)} · ${sessions.length} sessions · ${escalations} escalations · ${failedValidations} failed validations${errors ? ` · ${errors} errors` : ""}`);
   console.log(`Limits     ${started}/${config.maxTasksPerRun} tasks · ${plannerCalls}/${config.maxPlansPerRun ?? 1} plans · queue ${queueDone}/${queue.length} done`);
 }

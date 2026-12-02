@@ -1,11 +1,12 @@
 // Executing one task: walk the escalation ladder until validation passes, then commit.
 import { idleTimeoutMs, runAgent } from "./agent.ts";
+import { reviewTask, type ReviewFixRequest } from "./code-review.ts";
 import { commitMessageFor } from "./commits.ts";
 import { dirtyFiles, git, headCommit } from "./git.ts";
 import { notify } from "./notify.ts";
 import { escalationLadder, withheldLastResorts } from "./profiles.ts";
 import { project } from "./project.ts";
-import { fixPrompt, idlePrompt, implementPayload } from "./prompts.ts";
+import { fixPrompt, idlePrompt, implementPayload, reviewFixPrompt } from "./prompts.ts";
 import { AgentError, isUnavailableError, type InvokeResult } from "./providers/invoke.ts";
 import { isAvailable, markUnavailable, QuotaExhausted } from "./quotas.ts";
 import { saveQueue } from "./queue.ts";
@@ -32,6 +33,8 @@ export function completeTask(task: Task, queue: Queue): void {
   task.commit = headCommit();
   delete task.interruption;
   delete task.pendingFix;
+  delete task.pendingReview;
+  delete task.reviewRounds;
   delete task.session;
   delete task.attemptIndex;
   delete task.commitMessage;
@@ -77,13 +80,14 @@ async function implementSession(task: Task, queue: Queue, profile: string, resum
     }
   };
   const fix = task.pendingFix;
+  const review = task.pendingReview;
   const previous = task.session;
-  if (fix && previous?.profile === profile && previous.id) {
+  if ((fix || review) && previous?.profile === profile && previous.id) {
     try {
       return await resumeIfIdle(() => runAgent("implement", profile, null, {
         taskId: task.id,
         resumeId: previous.id,
-        followUp: fixPrompt(fix),
+        followUp: fix ? fixPrompt(fix) : reviewFixPrompt(review!),
         ...permissions,
       }));
     } catch (error) {
@@ -107,8 +111,11 @@ const denialHint = (task: Task): string =>
     ? ` (${task.permissionDenials.length} permission refusal(s); roadmap resume offers to allow them)`
     : "";
 
-/** Undefined when the task was committed; `{ rescope }` when the implementer says the scope is wrong. */
-export type ExecuteOutcome = { rescope: string } | undefined;
+/**
+ * Undefined when the task was committed; `{ rescope }` when the implementer says the scope is wrong;
+ * `{ reviewFixes }` when it was committed and its review's findings are to be planned as tasks.
+ */
+export type ExecuteOutcome = { rescope: string } | { reviewFixes: ReviewFixRequest } | undefined;
 
 export async function executeTask(task: Task, queue: Queue, resume: boolean): Promise<ExecuteOutcome> {
   const { config } = project();
@@ -119,6 +126,8 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
     task.findings = "";
     delete task.session;
     delete task.pendingFix;
+    delete task.pendingReview;
+    delete task.reviewRounds;
     const first = escalationLadder(task)[0];
     if (first) task.activeProfile = first;
     else delete task.activeProfile;
@@ -161,6 +170,7 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
         const session = await implementSession(task, queue, profile, resume);
         recordDenials(task, session.permissionDenials);
         delete task.pendingFix;
+        delete task.pendingReview;
         if (session.sessionId) task.session = { profile, id: session.sessionId };
         else delete task.session;
         assertSafe(task);
@@ -204,12 +214,27 @@ export async function executeTask(task: Task, queue: Queue, resume: boolean): Pr
             outcome: failure ? "fail" : "pass",
           });
           if (!failure) {
-            completeTask(task, queue);
-            return undefined;
+            const review = await reviewTask(task);
+            if (review.kind === "commit" || review.kind === "plan") {
+              completeTask(task, queue);
+              return review.kind === "plan" ? { reviewFixes: review.request } : undefined;
+            }
+            if (review.kind === "block") {
+              task.status = "blocked";
+              task.interruption = `The code review of ${task.id} found blocking problems:\n${review.findings}`;
+              saveQueue(queue);
+              throw Error(
+                `${task.interruption}\nFix them and run roadmap recover, or give your decision with roadmap resume --note "…".`,
+              );
+            }
+            // Fix round: the same profile gets the findings, like a validation failure, and it counts as an attempt.
+            task.findings += `\nThe code review asked for changes:\n${review.findings}`;
+            task.pendingReview = review.findings;
+          } else {
+            const tail = failure.tail.split("\n").slice(-30).join("\n");
+            task.findings += `\nValidation failed: ${failure.command}\n${tail}\n(full log: ${failure.log})`;
+            task.pendingFix = failure;
           }
-          const tail = failure.tail.split("\n").slice(-30).join("\n");
-          task.findings += `\nValidation failed: ${failure.command}\n${tail}\n(full log: ${failure.log})`;
-          task.pendingFix = failure;
         } else {
           // `escalate` moves straight to the next profile of the ladder.
           escalate = true;

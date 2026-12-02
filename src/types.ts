@@ -4,9 +4,38 @@ export type ProviderName = "codex" | "claude";
 
 /**
  * `review`: automatic review of a tool use outside the allow list (approvals.reviewers);
- * `investigate`: its second pass, with read-only file access, after a review answered ask.
+ * `investigate`: its second pass, with read-only file access, after a review answered ask;
+ * `audit`: code review of a task, a milestone or the whole roadmap (config.review).
  */
-export type AgentKind = "plan" | "implement" | "review" | "investigate" | "compact";
+export type AgentKind = "plan" | "implement" | "review" | "investigate" | "compact" | "audit";
+
+/** What a code review covers: one task before its commit, a closed milestone, or the finished roadmap. */
+export type ReviewScope = "task" | "milestone" | "roadmap";
+
+/**
+ * What the runner does with blocking findings: `fix` (the implementer fixes them before the commit;
+ * task reviews only), `tasks` (the planner turns them into tasks), `note` (recorded, nothing blocks),
+ * `block` (the run stops for the operator).
+ */
+export type ReviewAction = "fix" | "tasks" | "note" | "block";
+
+export interface ReviewOptions {
+  /** Reviewer profiles, in fallback order (default: plannerProfiles). */
+  profiles?: string[];
+  /** A prompt file (ends in .md, or names an existing file) or inline text; default: the built-in prompt of the scope. */
+  prompt?: string;
+  /** Review-and-fix rounds before blocking findings are only recorded as notes (default 1). */
+  maxRounds?: number;
+  /** Default: fix for task reviews, tasks for milestone and roadmap reviews. */
+  onFindings?: ReviewAction;
+}
+
+/** Top-level options are defaults for every scope; a scope is off (false or absent), on (true) or on with overrides. */
+export interface ReviewConfig extends ReviewOptions {
+  task?: boolean | ReviewOptions;
+  milestone?: boolean | ReviewOptions;
+  roadmap?: boolean | ReviewOptions;
+}
 
 export interface Profile {
   /** Defaults to codex (backward compatible). */
@@ -116,6 +145,8 @@ export interface Config {
     /** When a reviewer answers ask, check its doubt with read-only file access before asking the operator (default true). */
     investigate?: boolean;
   };
+  /** Code reviews by a read-only agent session; off unless a scope is enabled. */
+  review?: false | ReviewConfig;
   sounds?: false | { step?: string; run?: string };
   /** App focused when a notification is clicked (bundle id; default: the app running the runner), or false. Needs terminal-notifier. */
   notificationApp?: string | false;
@@ -161,6 +192,10 @@ export interface Task {
   findings?: string;
   session?: { profile: string; id: string };
   pendingFix?: ValidationFailure;
+  /** Blocking findings of the task's code review, for the next implementation session to fix. */
+  pendingReview?: string;
+  /** Code reviews of this task that sent it back for fixes. */
+  reviewRounds?: number;
   interruption?: string;
   commitMessage?: string;
   commit?: string;

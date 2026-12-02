@@ -92,6 +92,29 @@ export const claudeAllowedTools = (providerConfig: ProviderConfig = {}, extra: s
   ...new Set([...(providerConfig.allowedTools ?? DEFAULT_CLAUDE_ALLOWED_TOOLS), ...extra]),
 ];
 
+/** Code reviews read: files, read-only Git and search. Anything else is refused (print mode never asks). */
+const AUDIT_ALLOWED_TOOLS = [
+  "Skill",
+  "Bash(git status)",
+  "Bash(git status *)",
+  "Bash(git diff)",
+  "Bash(git diff *)",
+  "Bash(git log *)",
+  "Bash(git show *)",
+  "Bash(git grep *)",
+  "Bash(git ls-files *)",
+  "Bash(git blame *)",
+  "Bash(git rev-parse *)",
+  "Bash(ls)",
+  "Bash(ls *)",
+  "Bash(cat *)",
+  "Bash(head *)",
+  "Bash(tail *)",
+  "Bash(wc *)",
+  "Bash(rg *)",
+  "Bash(grep *)",
+];
+
 /** Investigations check one fact: a few reads, then the answer. */
 const INVESTIGATE_MAX_TURNS = 8;
 
@@ -152,7 +175,10 @@ function claudeArgv({
   extraAllowedTools = [],
   approvalArgv = [],
 }: ArgvRequest): string[] {
-  const extra = providerConfig.extraArgs ?? DEFAULT_EXTRA_ARGS.claude;
+  // A review prompt may name a skill: code reviews keep skills and slash commands.
+  const extra =
+    providerConfig.extraArgs ??
+    (kind === "audit" ? DEFAULT_EXTRA_ARGS.claude.filter((a) => a !== "--disable-slash-commands") : DEFAULT_EXTRA_ARGS.claude);
   const effort = profile.effort ? ["--effort", profile.effort] : [];
   const planning = kind !== "implement";
 
@@ -160,6 +186,9 @@ function claudeArgv({
   if (kind === "review" || kind === "compact") {
     // The reviewer judges the action from its description only.
     tools = ["--tools", ""];
+  } else if (kind === "audit") {
+    // No edit tools; Bash only for the read-only rules (the runner also checks the worktree is unchanged).
+    tools = ["--tools", "Read,Grep,Glob,Bash,Skill", "--allowedTools", ...AUDIT_ALLOWED_TOOLS];
   } else if (kind === "investigate") {
     // Second pass of a review: a few targeted reads (the scratch directory included), then an answer.
     tools = ["--tools", "Read,Grep,Glob", "--max-turns", String(INVESTIGATE_MAX_TURNS)];
@@ -180,7 +209,7 @@ function claudeArgv({
     profile.model,
     ...effort,
     "--permission-mode",
-    planning ? "plan" : "acceptEdits",
+    kind === "audit" ? "default" : planning ? "plan" : "acceptEdits",
     ...tools,
     ...extra,
     ...(planning ? [] : approvalArgv),
