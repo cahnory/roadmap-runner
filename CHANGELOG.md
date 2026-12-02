@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.11.0
 
 - During a run, the terminal's title shows what the runner is doing instead of the command lines of the processes it starts: the phase (`🗺 plan`, `🔨 implement`, `🔍 review`, `🧪` a validation command, `🔐 waiting for you` on a permission question, `⏳` a quota wait, `⏸ paused`), the task, its position in the queue and the project, e.g. `🔨 DIA-03-10 implement · sonnet · task 4/12 · Parse dialect headers — dialects`. The previous title comes back when the runner exits. `ROADMAP_PLAIN=1` leaves the title alone.
 
