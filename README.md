@@ -32,6 +32,26 @@ pnpm add --global roadmap-runner
 
 This installs the `roadmap` command.
 
+### Shell completion
+
+`roadmap --completions <shell>` prints a completion script for `bash`, `zsh`, `fish`, `sh`, `powershell` or `pwsh`. Install it once:
+
+```sh
+# zsh: a folder in your fpath, listed in ~/.zshrc before compinit runs
+mkdir -p ~/.zsh/completions
+roadmap --completions zsh > ~/.zsh/completions/_roadmap
+# in ~/.zshrc, before compinit: fpath=(~/.zsh/completions $fpath)
+
+# bash, with the bash-completion package
+mkdir -p ~/.local/share/bash-completion/completions
+roadmap --completions bash > ~/.local/share/bash-completion/completions/roadmap
+
+# fish
+roadmap --completions fish > ~/.config/fish/completions/roadmap.fish
+```
+
+Open a new shell to use it. The script lists the commands and options of the version that wrote it: write it again after upgrading.
+
 ## Getting started
 
 **1. Set up the runner in your repository.**
@@ -49,6 +69,8 @@ This creates `.roadmap-runner/` at the root of the repository, where the runner 
 - `validation`: the command that must pass before a commit, for example `[["npm", "run", "test"]]`. It runs before the commit, with `HEAD` still at the commit the task started from: when the full check gets slow, a script can check only what the task changed (`git diff HEAD` plus untracked files) and what depends on it.
 - `profiles`: the models the runner may use, from cheapest to most capable.
 - `maxTasksPerRun`: how many tasks one run may do before stopping.
+
+The [configuration reference](docs/configuration.md) lists every setting.
 
 **4. Check the setup before starting.**
 
@@ -217,7 +239,11 @@ With another package manager, copy the folders from the package's `skills/` dire
 | `roadmap stats [project] [--all]` | Tokens, cost and duration |
 | `roadmap project …` | `new`, `list`, `current`, `switch`, `rename`, `import`, `worktree`, `sync`, `close`, `reopen` |
 
-`roadmap <command> --help` details each one. `roadmap --completions zsh` prints shell completions.
+[docs/commands.md](docs/commands.md) details every command and option, and `roadmap <command> --help` prints them from your installed version. For shell completion, see [above](#shell-completion).
+
+## Configuration
+
+Every setting of `.roadmap-runner/config.json`, with its default, is in [docs/configuration.md](docs/configuration.md).
 
 ## Contributing
 
