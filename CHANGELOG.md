@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.10.0
 
 - Code reviews (`review`): a read-only reviewer agent checks a task before its commit (`task`), a milestone when it closes (`milestone`) or the whole roadmap when every milestone is done (`roadmap`), and returns blocking findings and notes. Each level is off by default and is turned on with `true` or an object that overrides the top-level `profiles`, `prompt`, `maxRounds` and `onFindings`. `prompt` takes a prompt file or inline text, so a review can use a skill such as Claude Code's `/code-review`. Blocking findings are fixed by the implementer before the commit (`fix`, task reviews), planned as tasks (`tasks`), recorded (`note`) or stop the run (`block`); `maxRounds` caps the fix rounds. A review that fails is skipped with a warning. `roadmap report` lists the run's reviews and findings, `roadmap dry` and `roadmap doctor` show the settings, and `roadmap stats` counts them as `audit` sessions.
 
