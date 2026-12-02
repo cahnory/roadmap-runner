@@ -13,7 +13,7 @@ import { runAgent } from "./agent.ts";
 import { plannerProfiles } from "./config.ts";
 import { dirtyFiles, git, headCommit, run } from "./git.ts";
 import { readJson, writeJsonAtomic } from "./json.ts";
-import { REPO_ROOT, WORK_ROOT, relativeToRepo } from "./paths.ts";
+import { PACKAGE_DIR, REPO_ROOT, WORK_ROOT, relativeToRepo } from "./paths.ts";
 import { project } from "./project.ts";
 import { validationLabel } from "./prompts.ts";
 import { isUnavailableError } from "./providers/invoke.ts";
@@ -162,11 +162,8 @@ export function describeReviews(): string[] {
 
 // Prompts -----------------------------------------------------------------------------------------
 
-const BUILT_IN_PROMPTS: Record<ReviewScope, string> = {
-  task: `You review the changes a coding agent made for one task in this repository, before the runner commits them. \`task\` is what was asked, \`roadmapExcerpts\` the roadmap sections it relies on, \`implementerSummary\` what the agent says it did, and \`diff\` the uncommitted changes (new files included). Check that each acceptance criterion is met by the code, not only claimed; that the change is correct, including its edge cases and error paths; that tests cover the new behavior and were not weakened; and that nothing outside the task's scope changed. When \`previousReview\` is present, check that its blocking findings are fixed.`,
-  milestone: `You review a milestone that coding agents just finished in this repository, task by task, before it is delivered. \`section\` is the milestone's roadmap section (goal, checklist, acceptance criteria), \`tasks\` the tasks done for it with their commits, and \`diff\` the milestone's changes. Each task passed validation on its own: look at the whole. Check the milestone's acceptance criteria as written in the section; consistency across the tasks (duplicated helpers, conflicting conventions, half-migrated code); leftovers (TODOs, dead code, debug output, unfinished public surface); and that the documentation the change needs is there. When \`previousReviews\` are present, check that their blocking findings are fixed.`,
-  roadmap: `You review all the work coding agents did for this roadmap, now that every milestone is done, before it is delivered. \`roadmaps\` are the roadmap files (read their goal, invariants and milestones), \`tasks\` the tasks done with their commits, and \`diff\` the changes. Check that the roadmap's goal is met and its invariants hold across the code; consistency between milestones; the public surface (exported APIs, CLI, configuration, packaging) is complete and coherent; and the user documentation and changelog match what the code does. When \`previousReviews\` are present, check that their blocking findings are fixed.`,
-};
+/** The built-in prompt of a scope, read from the installed package so that upgrades reach every project. */
+const builtInPromptFile = (scope: ReviewScope): string => path.join(PACKAGE_DIR, "templates", "reviews", `${scope}.md`);
 
 function rules(): string {
   const checks = project()
@@ -192,7 +189,7 @@ function promptFile(value: string): string | null {
 /** The scope's prompt template and where it comes from. Throws for a .md prompt that does not exist. */
 export function reviewPrompt(settings: ReviewSettings): { source: string; text: string } {
   const value = settings.prompt;
-  if (!value) return { source: "built-in", text: BUILT_IN_PROMPTS[settings.scope] };
+  if (!value) return { source: "built-in", text: fs.readFileSync(builtInPromptFile(settings.scope), "utf8").trim() };
   const file = promptFile(value);
   if (file) return { source: relativeToRepo(file), text: fs.readFileSync(file, "utf8").trim() };
   if (/\.md$/i.test(value.trim())) throw Error(`review.${settings.scope}: prompt file not found: ${value}`);

@@ -135,7 +135,7 @@ See [Keeping the roadmap readable](../README.md#keeping-the-roadmap-readable).
 
 ## Code reviews
 
-`review`: reviews by a read-only agent, off by default. See [Code reviews](../README.md#code-reviews) for how they work.
+`review`: reviews by a read-only agent, off when absent. `roadmap init` turns on `milestone` and `roadmap`. See [Code reviews](../README.md#code-reviews) for how they work.
 
 ```jsonc
 "review": {
@@ -152,7 +152,7 @@ See [Keeping the roadmap readable](../README.md#keeping-the-roadmap-readable).
 | Option | What it does | Default |
 | --- | --- | --- |
 | `profiles` | Reviewer profiles, in fallback order. | `plannerProfiles` |
-| `prompt` | A prompt file (a name ending in `.md`, looked up in the project's `prompts/` folder, then the project folder, then the repository) or inline text, replacing the built-in prompt. | the built-in prompt of the level |
+| `prompt` | A prompt file (a name ending in `.md`, looked up in the project's `prompts/` folder, then the project folder, then the repository) or inline text, replacing the built-in prompt. | the level's file in [`templates/reviews/`](../templates/reviews/) |
 | `onFindings` | What happens with blocking findings: `fix` (task reviews only), `tasks`, `note` or `block`. | `fix` for tasks, `tasks` for milestones and the roadmap |
 | `maxRounds` | Rounds of fixes a review may ask for; after that, its blocking findings are recorded as notes. | `1` |
 
