@@ -177,7 +177,8 @@ export function printReport(): void {
   const escalations = sessions.filter((r) => r.kind === "implement" && r.outcome === "escalate").length;
   const errors = sessions.filter((r) => ["error", "unavailable"].includes(r.outcome)).length;
 
-  const line = (t: Task, extra = ""): string => `  ${t.id.padEnd(12)} ${t.title.slice(0, 70)}${extra}`;
+  const fitTitle = (title: string): string => (title.length > 70 ? title.slice(0, 69) + "…" : title.padEnd(70));
+  const line = (t: Task, extra = ""): string => `  ${t.id.padEnd(12)} ${fitTitle(t.title)}${extra}`;
 
   if (!short) {
     console.log(`\n═══ Run report · ${name} ═══`);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.1
+
+- `roadmap report` pads task titles to a fixed width, so the bracketed details line up in every section; truncated titles end with `…`.
+
 ## 3.9.0
 
 - An agent session that emits nothing for `idleTimeoutMinutes` (default 15; 0 disables) is stopped instead of running into `timeoutMinutes`. An implementation session is then resumed once, told that a command probably hung; a second silence interrupts the task as before. Time spent waiting for a permission review or the operator does not count as silence.
